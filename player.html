@@ -6590,16 +6590,17 @@ function getProxiedUrl(url, referer = '') {
                      ? (mobileMain ? 48 : 72)
                      : maxMaxBufferLength,
                  maxBufferSize: isHdstream && !isThumbnail ? 180 * 1000 * 1000 : maxBufferSize,
-                   abrEwmaDefaultEstimate: isHdstream && !isThumbnail ? 800000 : Hls.DefaultConfig.abrEwmaDefaultEstimate,
-                   abrBandWidthFactor: isHdstream && !isThumbnail ? 0.7 : Hls.DefaultConfig.abrBandWidthFactor,
-                   abrBandWidthUpFactor: isHdstream && !isThumbnail ? 0.5 : Hls.DefaultConfig.abrBandWidthUpFactor,
-                  startLevel: isHdstream && !isThumbnail ? 0 : (isAniKoto && !isThumbnail ? 0 : undefined),
+                   abrEwmaDefaultEstimate: (isHdstream || isPlay4u) && !isThumbnail ? 800000 : Hls.DefaultConfig.abrEwmaDefaultEstimate,
+                   abrBandWidthFactor: (isHdstream || isPlay4u) && !isThumbnail ? 0.7 : Hls.DefaultConfig.abrBandWidthFactor,
+                   abrBandWidthUpFactor: (isHdstream || isPlay4u) && !isThumbnail ? 0.5 : Hls.DefaultConfig.abrBandWidthUpFactor,
+                  startLevel: (isHdstream || isPlay4u) && !isThumbnail ? 0 : (isAniKoto && !isThumbnail ? 0 : undefined),
                   autoLevelCapping: isHdstream && !isThumbnail ? 0 : undefined,
                 audioCodec: undefined,
                 // Only fetch quality levels the player can actually display. This
                 // stops hls.js from probing/downloading the highest-res variant
                 // when a smaller player window fits, cutting segment requests.
-                 capLevelToPlayerSize: !isThumbnail && !isPlay4u,
+                 // Play4u signed CDN can be bursty; avoid selecting a large rendition too early.
+                  capLevelToPlayerSize: !isThumbnail,
                 capLevelOnFPSDrop: !isThumbnail && !isVega,
                 // Keep audio/video timelines aligned when a CDN briefly delays a
                 // video fragment instead of letting audio run ahead of the frame.
