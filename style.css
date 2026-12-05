@@ -1608,6 +1608,15 @@ header.scrolled {
     font-size: 0.68rem;
 }
 
+.movie-card .card-language-badge {
+    top: 34px;
+    right: 8px;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .audio-badge {
     position: absolute;
     top: 10px;

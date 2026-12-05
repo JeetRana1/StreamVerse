@@ -5570,6 +5570,14 @@ function displayGrid(items, container, forcedType = null, options = {}) {
             ? String(normalizedItem.quality || 'HD').toUpperCase()
             : String(getHdstreamQuality(`${type}:${normalizedItem.id}`) || 'Cam').toUpperCase();
         const qualityClass = qualityLabel === 'CAM' ? 'latest-cam' : 'latest-hd';
+        const cardLanguages = Array.isArray(normalizedItem.languages)
+            ? normalizedItem.languages
+            : (Array.isArray(normalizedItem.audioLanguages) ? normalizedItem.audioLanguages : []);
+        const languageBadge = cardLanguages.length
+            ? `<span class="quality-badge card-language-badge">${cardLanguages.map((lang) => String(lang).replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+            }[char]))).join(' · ')}</span>`
+            : '';
         const id = getCanonicalTmdbId(normalizedItem, normalizedItem.id);
         if (shouldRememberFeaturedKey) {
             homepageFeaturedMediaKeys.add(makeMediaDedupeKey({ ...normalizedItem, media_type: type, type }));
@@ -5616,6 +5624,7 @@ if (watchedItem) {
             <img src="${poster}" alt="${title}" loading="lazy"
                  onerror="this.src='https://placehold.co/300x450/1a1a2e/e50914?text=No+Image'">
             <span class="quality-badge ${qualityClass}" data-quality-badge>${qualityLabel}</span>
+            ${languageBadge}
             ${normalizedItem.isNew ? `<span class="new-card-badge">${
                 normalizedItem.latestLabel
                     ? String(normalizedItem.latestLabel).replace(/[&<>"']/g, (char) => ({
