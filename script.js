@@ -1,4 +1,19 @@
-﻿// ------------------ API CONFIGURATION -------------------------------------
+﻿// Apply user display preferences before rendering the page.
+(() => {
+    try {
+        const preferences = JSON.parse(localStorage.getItem('streamverse:customization') || '{}');
+        if (preferences.accent && preferences.accent !== 'default') {
+            document.documentElement.dataset.streamverseAccent = preferences.accent;
+        } else {
+            document.documentElement.removeAttribute('data-streamverse-accent');
+        }
+        if (preferences.density) document.documentElement.dataset.streamverseDensity = preferences.density;
+        if (preferences.autoplay) document.documentElement.dataset.streamverseAutoplay = 'true';
+        if (preferences.reduceMotion) document.documentElement.classList.add('streamverse-reduce-motion');
+    } catch (_) { /* use defaults */ }
+})();
+
+// ------------------ API CONFIGURATION -------------------------------------
 const RUNTIME_CONFIG = window.__STREAMVERSE_CONFIG__ || {};
 
 function normalizeMetaApiBase(value, fallback) {
@@ -4774,6 +4789,16 @@ function renderDetailsModal(movie, id, type, provider = '') {
                 const decodedCover = decodeURIComponent(encodedCover);
                 playTrailer(decodedTrailer, decodedCover);
             });
+            // Respect the user's saved preference and open the trailer when
+            // the details modal appears, instead of requiring a second click.
+            try {
+                const preferences = JSON.parse(localStorage.getItem('streamverse:customization') || '{}');
+                if (preferences.autoplay === true) {
+                    const decodedTrailer = decodeURIComponent(trailerTrigger.getAttribute('data-trailer-url') || '');
+                    const decodedCover = decodeURIComponent(trailerTrigger.getAttribute('data-cover') || '');
+                    setTimeout(() => playTrailer(decodedTrailer, decodedCover), 350);
+                }
+            } catch (_) { /* keep normal click-to-play behavior */ }
         }
     }
 
@@ -5574,9 +5599,12 @@ function displayGrid(items, container, forcedType = null, options = {}) {
             ? normalizedItem.languages
             : (Array.isArray(normalizedItem.audioLanguages) ? normalizedItem.audioLanguages : []);
         const languageBadge = cardLanguages.length
-            ? `<span class="quality-badge card-language-badge">${cardLanguages.map((lang) => String(lang).replace(/[&<>"']/g, (char) => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-            }[char]))).join(' · ')}</span>`
+            ? `<span class="card-language-list" aria-label="Audio languages">${cardLanguages.map((lang) => {
+                const safeLang = String(lang).replace(/[&<>"']/g, (char) => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+                }[char]));
+                return `<span class="card-language-badge"><i class="fa-solid fa-language" aria-hidden="true"></i>${safeLang}</span>`;
+            }).join('')}</span>`
             : '';
         const id = getCanonicalTmdbId(normalizedItem, normalizedItem.id);
         if (shouldRememberFeaturedKey) {
@@ -6314,7 +6342,11 @@ async function playTrailer(trailerUrl, coverImage) {
         return;
     }
 
-    showTrailerEmbed(`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&controls=1&fs=1&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=0`);
+    let autoplay = false;
+    try {
+        autoplay = JSON.parse(localStorage.getItem('streamverse:customization') || '{}').autoplay === true;
+    } catch (_) { /* keep autoplay disabled */ }
+    showTrailerEmbed(`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&rel=0&controls=1&fs=1&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=0`);
 }
 
 function closeTrailer() {

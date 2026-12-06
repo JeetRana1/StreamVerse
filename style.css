@@ -16,6 +16,10 @@
     --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     --accent-gradient: linear-gradient(135deg, #e50914 0%, #ff4d4d 100%);
+    --streamverse-modal-opacity: 0.82;
+    --streamverse-modal-backdrop-opacity: 0.738;
+    --streamverse-updates-backdrop-opacity: 0.6396;
+    --streamverse-background-overlay: 0.53;
 }
 
 html {
@@ -90,6 +94,40 @@ body {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: smooth;
     color-scheme: dark;
+}
+
+:root[data-streamverse-background] body {
+    background-image: linear-gradient(180deg, rgba(8, 8, 11, 0.72), rgba(8, 8, 11, 0.96)), var(--streamverse-user-background);
+    background-size: cover;
+    background-position: center top;
+    background-attachment: fixed;
+}
+
+/* User-selected accent backgrounds. */
+:root[data-streamverse-accent="pink"] body {
+    background:
+        radial-gradient(circle at 18% 10%, rgba(244, 114, 182, 0.07), transparent 30rem),
+        radial-gradient(circle at 82% 24%, rgba(236, 72, 153, 0.13), transparent 28rem),
+        linear-gradient(135deg, #120b10 0%, #171018 52%, #09090b 100%);
+}
+
+:root[data-streamverse-accent="purple"] body {
+    background:
+        radial-gradient(circle at 18% 10%, rgba(192, 132, 252, 0.08), transparent 30rem),
+        radial-gradient(circle at 82% 24%, rgba(124, 58, 237, 0.16), transparent 28rem),
+        linear-gradient(135deg, #0e0b16 0%, #151020 52%, #09090b 100%);
+}
+
+:root[data-streamverse-accent="gold"] body {
+    background:
+        radial-gradient(circle at 18% 10%, rgba(251, 191, 36, 0.08), transparent 30rem),
+        radial-gradient(circle at 82% 24%, rgba(217, 119, 6, 0.15), transparent 28rem),
+        linear-gradient(135deg, #151108 0%, #1b1710 52%, #09090b 100%);
+}
+
+/* User backgrounds must win over accent background presets. */
+:root[data-streamverse-background] body {
+    background-image: linear-gradient(180deg, rgb(8 8 11 / var(--streamverse-background-overlay)), rgba(8, 8, 11, 0.72)), var(--streamverse-user-background) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1608,13 +1646,49 @@ header.scrolled {
     font-size: 0.68rem;
 }
 
-.movie-card .card-language-badge {
-    top: 34px;
-    right: 8px;
+.movie-card .card-language-list {
+    position: absolute;
+    left: 8px;
+    bottom: 18px;
+    z-index: 11;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
     max-width: calc(100% - 16px);
-    overflow: hidden;
-    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+.movie-card .card-language-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    justify-content: center;
+    padding: 0 12px;
+    min-height: 24px;
+    border: 1px solid rgba(244, 114, 182, 0.82);
+    border-radius: 999px;
+    background: rgba(13, 15, 24, 0.82);
+    color: #fce7f3;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0;
+    text-transform: uppercase;
     white-space: nowrap;
+    transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.movie-card:hover .card-language-badge {
+    opacity: 0;
+    transform: translateY(4px);
+}
+
+.movie-card .card-language-badge i {
+    color: #f472b6;
+    font-size: 0.68rem;
+    filter: drop-shadow(0 0 5px rgba(244, 114, 182, 0.35));
 }
 
 .audio-badge {
@@ -2562,7 +2636,11 @@ header.scrolled {
 }
 
 .modal-content {
-    background: var(--pause-surface-bg);
+    background: linear-gradient(
+        135deg,
+        rgba(12, 12, 14, var(--streamverse-modal-opacity)),
+        rgba(18, 18, 20, calc(var(--streamverse-modal-opacity) * 0.68))
+    );
     width: 90%;
     max-width: 950px;
     height: min(90vh, 100%);
@@ -4881,6 +4959,12 @@ body.trailer-open {
     box-shadow: 0 22px 55px rgba(0, 0, 0, 0.62), 0 0 26px rgba(0, 0, 0, 0.24);
 }
 
+@media (min-width: 993px) {
+    .mobile-dropdown {
+        right: max(1rem, calc((100vw - 1400px) / 2 + 11rem));
+    }
+}
+
 .mobile-dropdown ul {
     gap: 0.25rem;
 }
@@ -6084,6 +6168,15 @@ body.watch-party-home-open {
     }
 }
 
+/* Keep Similar Finds at the compact three-column layout used by the modal,
+   regardless of the page-wide card-density preference. */
+@media (min-width: 769px) {
+    .modal-similar-section .movie-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 1rem !important;
+    }
+}
+
 @media (max-width: 360px) {
     .container-header,
     .header-actions {
@@ -6144,12 +6237,83 @@ body.watch-party-home-open {
     transition: opacity 180ms ease, visibility 180ms;
 }
 .modal .modal-content {
-    background: #101013;
+    background: linear-gradient(
+        135deg,
+        rgba(12, 12, 14, var(--streamverse-modal-opacity)),
+        rgba(18, 18, 20, calc(var(--streamverse-modal-opacity) * 0.68))
+    );
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     transform: translateY(12px);
     transition: transform 180ms ease-out;
 }
+
+/* Keep the user-controlled modal surface above the final performance overrides. */
+.modal .modal-content,
+.modal .modal-content-details {
+    background: linear-gradient(
+        135deg,
+        rgb(12 12 14 / var(--streamverse-modal-opacity)),
+        rgb(18 18 20 / calc(var(--streamverse-modal-opacity) * 0.68))
+    ) !important;
+}
+
+/* Apply the preference to the complete modal surface, including layered
+   poster/details content that can otherwise hide the background alpha change. */
+.movie-tv-details {
+    --streamverse-modal-opacity: 1;
+    --streamverse-modal-backdrop-opacity: 0.9;
+    background:
+        radial-gradient(circle at 18% 10%, rgba(255, 255, 255, 0.055), transparent 30rem),
+        radial-gradient(circle at 82% 24%, rgba(229, 9, 20, 0.08), transparent 28rem),
+        rgba(6, 7, 10, 0.9) !important;
+}
+
+.movie-tv-details .modal-content {
+    background: var(--pause-surface-bg) !important;
+    opacity: 1 !important;
+}
+
+.movie-tv-details .modal-content-details {
+    background: linear-gradient(180deg, rgba(12, 12, 14, 0.16), rgba(18, 18, 20, 0.34)) !important;
+}
+
+.movie-tv-details .modal-similar-section,
+.movie-tv-details .modal-similar-section .movie-card,
+.movie-tv-details .modal-similar-section .movie-card img,
+.movie-tv-details .modal-similar-section .movie-card-info {
+    opacity: 1 !important;
+}
+
+.modal .modal-content {
+    opacity: 1 !important;
+}
+
+.updates-modal-card {
+    opacity: var(--streamverse-modal-opacity);
+}
+
+.modal {
+    background: rgb(6 7 10 / var(--streamverse-modal-backdrop-opacity)) !important;
+}
+
+.updates-modal {
+    background: rgb(2 3 6 / var(--streamverse-updates-backdrop-opacity)) !important;
+}
+
+/* Other popup controls follow the opacity preference. Movie/TV details are
+   intentionally excluded with the .movie-tv-details selector. */
+.modal:not(.movie-tv-details) .modal-season-menu,
+.modal:not(.movie-tv-details) .modal-provider-menu,
+.modal:not(.movie-tv-details) .modal-fs-btn,
+.modal:not(.movie-tv-details) .reader-controls,
+.modal:not(.movie-tv-details) .reader-footer,
+.modal:not(.movie-tv-details) .reader-mode-row,
+.modal:not(.movie-tv-details) .reader-nav-main,
+.modal:not(.movie-tv-details) button {
+    opacity: var(--streamverse-modal-opacity) !important;
+}
+
 .modal.active .modal-content { transform: translateY(0); }
 .modal .modal-content *,
 .modal .modal-content *::before,
@@ -6167,5 +6331,60 @@ body.watch-party-home-open {
     .modal, .modal .modal-content, .modal .modal-poster-wrapper,
     .modal .modal-poster, .modal .modal-episode-item, .modal-episode-range {
         transition: none;
+    }
+}
+.streamverse-reduce-motion *,
+.streamverse-reduce-motion *::before,
+.streamverse-reduce-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}
+
+[data-streamverse-density="compact"] .movie-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
+    gap: 14px !important;
+}
+
+[data-streamverse-density="comfortable"] .movie-grid {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)) !important;
+    gap: 1.8rem !important;
+}
+
+@media (max-width: 600px) {
+    [data-streamverse-density="compact"] .movie-grid {
+        grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    [data-streamverse-density="comfortable"] .movie-grid {
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
+        gap: 1rem !important;
+    }
+}
+
+:root[data-streamverse-accent="purple"] {
+    --accent: #7c3aed;
+    --accent-gradient: linear-gradient(135deg, #7c3aed 0%, #c084fc 100%);
+}
+
+:root[data-streamverse-accent="pink"] {
+    --primary: #ec4899;
+    --primary-hover: #f472b6;
+    --secondary: #f9a8d4;
+    --accent: #db2777;
+    --accent-gradient: linear-gradient(135deg, #db2777 0%, #f472b6 100%);
+}
+
+:root[data-streamverse-accent="gold"] {
+    --accent: #d97706;
+    --accent-gradient: linear-gradient(135deg, #d97706 0%, #fbbf24 100%);
+}
+
+@media (min-width: 769px) {
+    .modal-similar-section .movie-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+        gap: 1rem !important;
     }
 }

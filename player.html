@@ -4739,6 +4739,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
     <script src="/firebaseConfig.js"></script>
+    <script src="/preferences.js"></script>
     <script src="/streamverse-storage.js"></script>
     <script src="/streamverse-auth.js"></script>
     <script src="/config.js"></script>
@@ -6575,11 +6576,13 @@ function getProxiedUrl(url, referer = '') {
                 // Long VOD seeks are more reliable after the playlist has established
                 // a media buffer. Starting directly at a distant timestamp frequently
                 // causes CDN segment stalls on HDStream and AniKoto.
-                 startPosition: !isThumbnail && !isHdstream && Number(startTime || 0) > 30 ? 0 : hdstreamStartPosition,
+                 startPosition: !isThumbnail && !isHdstream && Number(startTime || 0) > 30 && !isPlay4u
+                     ? 0
+                     : (isPlay4u ? Number(startTime || 0) : hdstreamStartPosition),
                  // HDStream can ignore startPosition when auto-starting and
                  // fetch fragment 1 before applying a resume position. Start
                  // it explicitly after MANIFEST_PARSED instead.
-                 autoStartLoad: !isThumbnail && !isHdstream,
+                 autoStartLoad: !isThumbnail && !isHdstream && !isPlay4u,
                 enableWorker: !isThumbnail && !isFlixHq,
                 lowLatencyMode: false,
                 backBufferLength: backBufferLength,
@@ -8102,7 +8105,9 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                                         // (stopLoad + startLoad) aborts the in-flight download
                                         // and restarts it — the cycle never completes. Only
                                         // nudge when the CDN is known-fast.
-                                        if (!isCurrentHdstreamStream() && !isCurrentAniKotoStream()) {
+                                         if (!isCurrentHdstreamStream() &&
+                                             !isCurrentAniKotoStream() &&
+                                             String(currentStreamProvider || '').toLowerCase() !== 'play4u') {
                                             video.currentTime = Math.min(
                                                 (video.duration || Infinity) - 0.05,
                                                 (video.currentTime || 0) + (IS_MOBILE_CLIENT ? 0.1 : 0.2),
@@ -12898,7 +12903,12 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             if (!force && now - _saveProgressLastAt < 5000) return;
             _saveProgressLastAt = now;
 
-            const currentTime = video.currentTime;
+            // During a hard refresh/source teardown the media element can
+            // briefly reset to 0 before pagehide fires. Preserve the last
+            // real playback position for the forced exit write.
+            const currentTime = force
+                ? Math.max(Number(video.currentTime || 0), Number(lastKnownPlaybackTime || 0))
+                : video.currentTime;
             const duration = video.duration;
             if (!isFinite(currentTime) || !isFinite(duration) || duration <= 0) return;
 
