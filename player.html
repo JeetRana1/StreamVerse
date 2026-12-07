@@ -5751,7 +5751,8 @@ function getProxiedUrl(url, referer = '') {
             // hdstream4u now uses the server-side fast path (~1s); 60s still covers the worst-case Playwright fallback race.
             hdstream4u: { watch: 60000, metaInfo: 12000 },
             // Do not let an unavailable Play4u mirror delay the HDStream fallback.
-            play4u: { watch: 16000, metaInfo: 12000, animeSearch: 12000, animeInfo: 12000 },
+            // Fail over quickly when this source has no matching title or stream.
+            play4u: { watch: 3000, metaInfo: 3000, animeSearch: 3000, animeInfo: 3000 },
         };
         const getProviderTimeout = (provider, key, fallbackMs) => {
             const raw = PROVIDER_TIMEOUT_OVERRIDES?.[provider]?.[key];
@@ -5889,9 +5890,32 @@ function getProxiedUrl(url, referer = '') {
             };
             for (const event of ['loadeddata', 'canplay', 'playing']) media.addEventListener(event, ready);
         }
+        let providerCountdownTimer = null;
+        let providerCountdownDeadline = 0;
+        function stopProviderCountdown() {
+            if (providerCountdownTimer) {
+                clearInterval(providerCountdownTimer);
+                providerCountdownTimer = null;
+            }
+        }
         function setLoader(title, sub) {
-            document.getElementById('loader-title').textContent = title;
-            document.getElementById('loader-sub').textContent = sub;
+            const titleEl = document.getElementById('loader-title');
+            const subEl = document.getElementById('loader-sub');
+            stopProviderCountdown();
+            titleEl.textContent = title;
+            subEl.textContent = sub;
+            if (title === 'Searching providers...') {
+                providerCountdownDeadline = Date.now() + 3000;
+                const updateCountdown = () => {
+                    const seconds = Math.max(0, Math.ceil((providerCountdownDeadline - Date.now()) / 1000));
+                    subEl.textContent = seconds
+                        ? `Trying Play4u — switching to the next provider in ${seconds}s`
+                        : 'Switching to the next provider...';
+                    if (!seconds) stopProviderCountdown();
+                };
+                updateCountdown();
+                providerCountdownTimer = setInterval(updateCountdown, 250);
+            }
             showLoader();
         }
         let showInitialAvailabilityNotice = true;
@@ -5917,6 +5941,7 @@ function getProxiedUrl(url, referer = '') {
             loader.style.opacity = '1';
         }
         function hideLoader(force = false) {
+            stopProviderCountdown();
             if (pendingEpisodeMedia && !force) return;
             if (iosArchiveLoaderHold && !force) return;
             showInitialAvailabilityNotice = false;
@@ -24105,16 +24130,16 @@ item.innerHTML = `
                 '262838': {
                     title: "India's Got Latent",
                     season2Episodes: {
-                        1: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2E1.mkv',
-                        2: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2E2.mkv',
-                        3: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2E3.mkv',
-                        4: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2E4.mkv',
+                        1: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E1.mkv',
+                        2: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E2.mkv',
+                        3: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E3.mkv',
+                        4: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E4.mkv',
                     },
                     season2Subtitles: {
-                        1: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2E1.srt',
-                        2: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2E2.srt',
-                        3: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2E3.srt',
-                        4: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2E4.srt',
+                        1: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E1.vtt',
+                        2: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E2.vtt',
+                        3: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E3.vtt',
+                        4: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E4.vtt',
                     },
                     bonusEpisodes: {
                         1: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2BE1.mkv',
@@ -25490,16 +25515,11 @@ item.innerHTML = `
                         return [];
                     };
 window.__animeWatchFetchStartAt = performance.now();
-                    const requestCandidates = provider === 'play4u'
-                        ? [...watchCandidates, ...watchCandidates]
-                        : watchCandidates;
+                    const requestCandidates = watchCandidates;
                     let watchAttempt = 0;
                     for (const watchUrl of requestCandidates) {
                         try {
                             watchAttempt += 1;
-                            if (provider === 'play4u' && watchAttempt > 1) {
-                                await new Promise((resolve) => setTimeout(resolve, 350));
-                            }
                             const watchStartedAt = performance.now();
                             console.log(`[${provider}] watch request started (attempt ${watchAttempt})`, watchUrl);
                             const { res: watchRes } = await fetchJsonWithApiFallback(watchUrl, {
@@ -25777,30 +25797,21 @@ console.log(`[${provider}] watch request completed`, {
                     await Promise.all(fallbackProviders.map((p) => processProvider(p)));
                 }
             } else if (!effectiveForcedProvider && (shouldPreferPlay4uFirst || shouldPreferHdstreamFirst)) {
-                // Start the preferred provider first; the other provider is the fallback.
+                // Finish the preferred provider scan before selecting a
+                // fallback so the player never changes providers mid-startup.
                 const primaryProvider = shouldPreferPlay4uFirst ? 'play4u' : 'hdstream4u';
                 const primaryPromise = processProvider(primaryProvider)
                     .catch((e) => console.warn(`[${primaryProvider}] background error:`, e?.message || e));
-                // Give the primary a brief head start, then overlap fallback
-                // extraction instead of waiting through all search/info retries.
-                // Keep Play4u authoritative: do not begin HDStream extraction
-                // until the primary provider has finished resolving.
+                const fallbackProviders = orderedProviders.filter((p) => p !== primaryProvider);
                 await primaryPromise;
 
                  if (allSources.length === 0 && !(play4uUnavailableEpisode && effectiveForcedProvider === 'play4u')) {
-                     const fallbackProviders = orderedProviders.filter((p) => p !== primaryProvider);
                      await Promise.all(fallbackProviders.map((p) => processProvider(p)));
-                } else if (primaryProvider === 'play4u') {
-                    // Play4u is authoritative for movies/TV. Once it returns
-                    // a source, do not even extract HDStream in the
-                    // background: its later result can trigger source
-                    // replacement during seeks or recovery.
-                } else {
-                    const backgroundProviders = orderedProviders.filter((p) => p !== primaryProvider);
-                    Promise.all(backgroundProviders.map((p) => processProvider(p))).catch((err) => {
-                        console.warn('[background providers] failed:', err?.message || err);
-                    });
-                }
+                 } else if (primaryProvider === 'play4u') {
+                     // Play4u remains authoritative when it returns a source.
+                 } else {
+                     // No background provider should replace the selected stream.
+                 }
 
                 // hdstream4u failed — try anime providers as automatic fallback.
                 // Many TV shows (e.g. Doraemon, Shinchan) are anime but aren't

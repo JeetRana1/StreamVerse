@@ -440,7 +440,7 @@ const updatesModal = document.getElementById('updates-modal');
 const updatesModalClose = document.getElementById('updates-modal-close');
 // Keep this in sync with the version shown in the patch-notes modal so each
 // new release opens the update notice once for returning visitors.
-const UPDATES_VERSION = '1.8.0';
+const UPDATES_VERSION = '1.8.1';
 const openUpdates = () => { updatesModal?.classList.add('active'); updatesModal?.setAttribute('aria-hidden', 'false'); };
 const closeUpdates = () => { updatesModal?.classList.remove('active'); updatesModal?.setAttribute('aria-hidden', 'true'); localStorage.setItem('streamverse:updates-seen', UPDATES_VERSION); };
 updatesHeaderBtn?.addEventListener('click', openUpdates);
