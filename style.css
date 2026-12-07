@@ -1700,12 +1700,19 @@ header.scrolled {
 }
 
 .runtime-meta-pill {
-    border-color: rgba(148, 163, 184, 0.5);
-    color: rgba(226, 232, 240, 0.92);
+    border-color: rgba(150, 66, 245, 0.78) !important;
+    background: rgba(13, 15, 24, 0.78);
+    color: #eadcff;
+    box-shadow: inset 0 0 14px rgba(150, 66, 245, 0.08);
 }
 
 .runtime-meta-pill i {
-    color: #94a3b8;
+    color: #9642f5 !important;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 0 5px rgba(150, 66, 245, 0.35));
 }
 
 .episode-count-meta-pill {
@@ -2884,6 +2891,29 @@ header.scrolled {
     background: rgba(229, 9, 20, 0.8);
     border-color: transparent;
     transform: rotate(90deg);
+}
+
+/* Match the patch-notes close control on the movie details modal. */
+.movie-modal .close-modal,
+#movie-modal .close-modal {
+    top: 14px;
+    right: 20px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #c9cbd2;
+    box-shadow: none;
+    transition: 0.2s ease;
+}
+
+.movie-modal .close-modal:hover,
+#movie-modal .close-modal:hover {
+    border-color: rgba(229, 9, 20, 0.7);
+    background: rgba(229, 9, 20, 0.18);
+    color: #fff;
+    transform: none;
 }
 
 /* Resume Choice Dialog */
