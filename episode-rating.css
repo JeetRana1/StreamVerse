@@ -4,21 +4,21 @@
     align-items: center;
     justify-content: center;
     flex: 0 0 auto;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: conic-gradient(rgba(245, 158, 11, 0.95) calc(var(--rating-progress) * 1%), rgba(245, 158, 11, 0.16) 0);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(251, 191, 36, 0.18);
+    min-width: 56px;
+    width: auto;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(72, 51, 8, 0.96), rgba(28, 24, 12, 0.96));
+    border: 1px solid rgba(251, 191, 36, 0.7);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 1px rgba(255, 255, 255, 0.12);
     vertical-align: middle;
 }
 
 .episode-rating::before {
     content: '';
     position: absolute;
-    inset: 2px;
-    border-radius: 50%;
-    background: rgba(10, 10, 10, 0.88);
-    border: 1px solid rgba(251, 191, 36, 0.22);
+    display: none;
 }
 
 .episode-rating-value {
@@ -82,16 +82,17 @@
 
 @media (max-width: 768px) {
     .episode-rating {
-        width: 36px;
-        height: 36px;
+        min-width: 56px;
+        width: auto;
+        height: 28px;
     }
 
     .episode-rating-value {
-        font-size: 9px;
+        font-size: 10px;
     }
 
     .episode-rating-value i {
-        font-size: 7px;
+        font-size: 8px;
     }
 
     #ep-panel .ep-item.has-mark-seen {
@@ -129,10 +130,10 @@
         width: 40px;
         height: 40px;
         border-radius: 50%;
-        background: rgba(229, 9, 20, 0.9);
-        color: #fff;
+        background: transparent;
+        color: rgba(255, 255, 255, 0.9);
         font-size: 14px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+        box-shadow: none;
         z-index: 2;
     }
 

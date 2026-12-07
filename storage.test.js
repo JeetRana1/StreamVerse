@@ -123,7 +123,7 @@ test('player cannot write old in-memory history or episode maps after a reset', 
 });
 
 test('every Firebase sync page loads the reset filter before auth', () => {
-    for (const file of ['index.html', 'anime.html', 'player.html', 'login.html', 'settings.html', 'add-to-list.html']) {
+    for (const file of ['index.html', 'anime.html', 'player.html', 'login.html', 'add-to-list.html']) {
         const html = fs.readFileSync(path.join(__dirname, file), 'utf8');
         const storageIndex = html.indexOf('src="/streamverse-storage.js"');
         assert(storageIndex > 0 && storageIndex < html.indexOf('src="/streamverse-auth.js"'), file);

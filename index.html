@@ -7,6 +7,14 @@
     <title>StreamVerse | Unlimited Movies & TV Shows</title>
     <meta name="description"
         content="Watch your favorite movies and TV shows for free in high quality with multi-audio support.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="StreamVerse | Unlimited Movies & TV Shows">
+    <meta property="og:description" content="Watch your favorite movies and TV shows for free in high quality with multi-audio support.">
+    <meta property="og:image" content="https://stream-verse-sable.vercel.app/logo.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="StreamVerse | Unlimited Movies & TV Shows">
+    <meta name="twitter:description" content="Watch your favorite movies and TV shows for free in high quality with multi-audio support.">
+    <meta name="twitter:image" content="https://stream-verse-sable.vercel.app/logo.png">
     <link rel="stylesheet" href="style.css?v=2.10">
     <link rel="stylesheet" href="episode-rating.css?v=6">
     <link rel="prefetch" href="/login.html" as="document">
@@ -41,13 +49,12 @@
             <nav class="desktop-nav">
                 <ul>
                     <li><a href="/" class="active">Home</a></li>
-                    <li><a href="#movies" onclick="filterType('movie')">Movies</a></li>
+                    <li><a href="#trending" onclick="filterType('trending')">Trending</a></li>
+                    <li><a href="#latest-section" onclick="filterType('movie')">Movies</a></li>
                     <li><a href="#tv" onclick="filterType('tv')">TV Shows</a></li>
                     <li><a href="anime.html">Anime</a></li>
                     <li><a href="manga.html">Manga</a></li>
                     <li><a href="add-to-list.html">My List</a></li>
-                    <li><a href="#trending" onclick="filterType('trending')">Trending</a></li>
-                    <li><a href="settings.html"><i class="fa-solid fa-sliders"></i> Settings</a></li>
                 </ul>
             </nav>
                 <div class="header-actions">
@@ -74,7 +81,7 @@
                 <button class="mobile-menu-btn" id="mobile-menu-toggle">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-                 <div class="account-menu-wrap"><button type="button" id="streamverse-auth-button" class="auth-header-btn"><i class="fa-regular fa-user"></i><span class="auth-label">Login / Signup</span></button><div id="account-menu" class="account-menu" aria-hidden="true"><button type="button" id="account-settings"><i class="fa-solid fa-gear"></i> Settings</button><button type="button" id="account-logout"><i class="fa-solid fa-right-from-bracket"></i> Log out</button></div></div>
+                 <div class="account-menu-wrap"><button type="button" id="streamverse-auth-button" class="auth-header-btn"><i class="fa-regular fa-user"></i><span class="auth-label">Login / Signup</span></button><div id="account-menu" class="account-menu" aria-hidden="true"><button type="button" id="account-logout"><i class="fa-solid fa-right-from-bracket"></i> Log out</button></div></div>
             </div>
         </div>
 
@@ -83,25 +90,24 @@
         <div class="mobile-dropdown" id="mobile-dropdown-menu">
             <ul>
                 <li><a href="/" class="active"><i class="fa-solid fa-house"></i> Home</a></li>
-                <li><a href="#movies" onclick="filterType('movie')"><i class="fa-solid fa-film"></i> Movies</a></li>
+                <li><a href="#trending" onclick="filterType('trending')"><i class="fa-solid fa-fire"></i> Trending</a></li>
+                <li><a href="#latest-section" onclick="filterType('movie')"><i class="fa-solid fa-film"></i> Movies</a></li>
                 <li><a href="#tv" onclick="filterType('tv')"><i class="fa-solid fa-tv"></i> TV Shows</a></li>
                 <li><a href="anime.html"><i class="fa-solid fa-clapperboard"></i> Anime</a></li>
                 <li><a href="manga.html"><i class="fa-solid fa-book-open"></i> Manga</a></li>
-                    <li><a href="add-to-list.html"><i class="fa-solid fa-bookmark"></i> My List</a></li>
-                    <li><a href="#trending" onclick="filterType('trending')"><i class="fa-solid fa-fire"></i> Trending</a></li>
-                    <li><a href="settings.html"><i class="fa-solid fa-sliders"></i> Settings</a></li>
+                <li><a href="add-to-list.html"><i class="fa-solid fa-bookmark"></i> My List</a></li>
             </ul>
         </div>
 
         <nav class="mobile-tabs-nav">
             <ul>
                 <li><a href="/" class="active">Home</a></li>
-                <li><a href="#movies" onclick="filterType('movie')">Movies</a></li>
+                <li><a href="#trending" onclick="filterType('trending')">Trending</a></li>
+                <li><a href="#latest-section" onclick="filterType('movie')">Movies</a></li>
                 <li><a href="#tv" onclick="filterType('tv')">TV Shows</a></li>
                 <li><a href="anime.html">Anime</a></li>
                 <li><a href="manga.html">Manga</a></li>
                 <li><a href="add-to-list.html">My List</a></li>
-                <li><a href="#trending" onclick="filterType('trending')">Trending</a></li>
             </ul>
         </nav>
     </header>
@@ -113,11 +119,11 @@
             <h2 id="updates-title">StreamVerse Patch Notes</h2>
             <div class="updates-meta"><span>v1.8.0</span><time datetime="2026-12-06">December 6, 2026</time></div>
             <ul>
-                <li><i class="fa-solid fa-play"></i><span>Improved Play4u startup, resume behavior, quality switching, and buffering recovery.</span></li>
-                <li><i class="fa-solid fa-clock-rotate-left"></i><span>Playback now restores saved episodes, seasons, audio preferences, and viewing positions more reliably.</span></li>
-                <li><i class="fa-solid fa-mobile-screen-button"></i><span>Improved mobile episode controls and responsive episode-panel spacing.</span></li>
-                <li><i class="fa-solid fa-image"></i><span>Hero artwork now uses TMDB posters in portrait mobile mode and backdrops on desktop.</span></li>
-                <li><i class="fa-solid fa-wand-magic-sparkles"></i><span>Added cached TMDB metadata with background artwork refreshes for faster loading.</span></li>
+                <li><i class="fa-solid fa-play"></i><span>Smoother playback with fewer pauses.</span></li>
+                <li><i class="fa-solid fa-clock-rotate-left"></i><span>Your episode and watch progress are remembered better.</span></li>
+                <li><i class="fa-solid fa-mobile-screen-button"></i><span>Cleaner episode controls on phones.</span></li>
+                <li><i class="fa-solid fa-image"></i><span>Better movie and show artwork.</span></li>
+                <li><i class="fa-solid fa-wand-magic-sparkles"></i><span>Faster loading for titles and images.</span></li>
             </ul>
         </div>
     </div>
@@ -203,12 +209,6 @@
                     <div class="skeleton-card"></div>
                     <div class="skeleton-card"></div>
                 </div>
-            </section>
-
-            <!-- Popular Movies -->
-            <section class="row-section" id="popular-movies-section">
-                <h2 class="section-title"><i class="fa-solid fa-film section-heading-icon"></i>Popular Movies</h2>
-                <div class="movie-grid" id="popular-movies-grid"></div>
             </section>
 
             <!-- Popular TV Shows -->

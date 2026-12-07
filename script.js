@@ -197,7 +197,12 @@ function handleWatchlistToggle(id, type, provider) {
 let shareCopyTimer;
 async function copyMovieShareUrl() {
     const btn = document.getElementById('modal-share-btn');
-    const url = window.location.href;
+    const shareUrl = new URL(window.location.href);
+    if (currentModalMovie) {
+        shareUrl.searchParams.set('title', getTitle(currentModalMovie));
+        shareUrl.searchParams.set('image', getPoster(currentModalMovie));
+    }
+    const url = shareUrl.toString();
     try {
         if (navigator.clipboard?.writeText) {
             await navigator.clipboard.writeText(url);
@@ -225,6 +230,40 @@ async function copyMovieShareUrl() {
         if (typeof toast === 'function') toast('Unable to copy link');
     }
 }
+
+async function hydrateSharePreview() {
+    const params = new URLSearchParams(window.location.search);
+    const movieId = params.get('movie');
+    if (!movieId) return;
+
+    const type = params.get('type') === 'tv' ? 'tv' : 'movie';
+    const fallbackTitle = params.get('title') || 'StreamVerse';
+    const fallbackImage = params.get('image') || '';
+    const setMeta = (selector, value, attribute = 'content') => {
+        if (!value) return;
+        const element = document.querySelector(selector);
+        if (element) element.setAttribute(attribute, value);
+    };
+    const apply = (title, image) => {
+        const cleanTitle = title || fallbackTitle;
+        document.title = `${cleanTitle} | StreamVerse`;
+        setMeta('meta[name="description"]', `Watch ${cleanTitle} on StreamVerse.`);
+        setMeta('meta[property="og:title"]', cleanTitle);
+        setMeta('meta[property="og:description"]', `Watch ${cleanTitle} on StreamVerse.`);
+        setMeta('meta[name="twitter:title"]', cleanTitle);
+        setMeta('meta[name="twitter:description"]', `Watch ${cleanTitle} on StreamVerse.`);
+        setMeta('meta[property="og:image"]', image || fallbackImage);
+        setMeta('meta[name="twitter:image"]', image || fallbackImage);
+    };
+
+    apply(fallbackTitle, fallbackImage);
+    try {
+        const details = await fetchJsonWithFallback(`/info/${encodeURIComponent(movieId)}?type=${type}`);
+        apply(getTitle(details), getPoster(details));
+    } catch (_) { }
+}
+
+hydrateSharePreview();
 
 function toggleDescription() {
     const descEl = document.getElementById('modal-desc-text');
@@ -382,7 +421,6 @@ let latestPage = 1;
 let latestItems = [];
 let latestLoadInFlight = false;
 let latestLoadController = null;
-const popularMoviesGrid = document.getElementById('popular-movies-grid');
 const popularTvGrid = document.getElementById('popular-tv-grid');
 const topRatedGrid = document.getElementById('top-rated-grid');
 const allMediaGrid = document.getElementById('all-media-grid');
@@ -400,7 +438,9 @@ const header = document.getElementById('main-header');
 const updatesHeaderBtn = document.getElementById('updates-header-btn');
 const updatesModal = document.getElementById('updates-modal');
 const updatesModalClose = document.getElementById('updates-modal-close');
-const UPDATES_VERSION = '1.7.0';
+// Keep this in sync with the version shown in the patch-notes modal so each
+// new release opens the update notice once for returning visitors.
+const UPDATES_VERSION = '1.8.0';
 const openUpdates = () => { updatesModal?.classList.add('active'); updatesModal?.setAttribute('aria-hidden', 'false'); };
 const closeUpdates = () => { updatesModal?.classList.remove('active'); updatesModal?.setAttribute('aria-hidden', 'true'); localStorage.setItem('streamverse:updates-seen', UPDATES_VERSION); };
 updatesHeaderBtn?.addEventListener('click', openUpdates);
@@ -549,7 +589,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const promises = [
         fetchPlay4uLatest(),
         fetchTrending(),
-        fetchSection('movie', popularMoviesGrid, 'movie'),
         fetchSection('tv', popularTvGrid, 'tv'),
         fetchSection('movie', topRatedGrid, 'movie', 'week')
     ];
@@ -4889,6 +4928,16 @@ function renderDetailsModal(movie, id, type, provider = '') {
 
         function renderSimilarGrid(count) {
             const moviesToShow = visibleSimilarMovies.slice(0, count);
+            // Similar Finds should use the same card renderer as every other
+            // homepage section so badges, ratings, metadata, and card sizing
+            // stay consistent.
+            grid.innerHTML = '';
+            displayGrid(moviesToShow, grid);
+            if (count < totalCount) {
+                grid.insertAdjacentHTML('beforeend', `<button id="similar-more-btn" class="similar-more-btn" onclick="showMoreSimilar(${count}, ${totalCount})">More...</button>`);
+            }
+            return;
+
             grid.innerHTML = moviesToShow.map(movie => {
                 const title = getTitle(movie);
                 const poster = getPoster(movie);
@@ -5611,7 +5660,6 @@ function displayGrid(items, container, forcedType = null, options = {}) {
     const includeUnrated = !!options.includeUnrated;
     const shouldRememberFeaturedKey = [
         trendingGrid,
-        popularMoviesGrid,
         popularTvGrid,
         topRatedGrid,
     ].includes(container);
@@ -6720,7 +6768,7 @@ function filterType(type) {
     }
 
     let sectionId = '';
-    if (type === 'movie') sectionId = 'popular-movies-section';
+    if (type === 'movie') sectionId = 'latest-section';
     else if (type === 'tv') sectionId = 'popular-tv-section';
     else if (type === 'dramas') {
         sectionId = 'dramas-section';

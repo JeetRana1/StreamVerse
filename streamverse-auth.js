@@ -494,7 +494,6 @@
     function updateAuthButton() {
         const button = document.getElementById('streamverse-auth-button');
         const menu = document.getElementById('account-menu');
-        const settings = document.getElementById('account-settings');
         const logout = document.getElementById('account-logout');
         if (!button) return;
         const activeUser = state.user || window.firebaseAuth?.currentUser || null;
@@ -541,7 +540,6 @@
             button.innerHTML = `${photoUrl ? `<img class="auth-avatar" src="${photoUrl}" alt="">` : `<span class="auth-avatar">${initials}</span>`}<span class="auth-label">${label}</span><i class="fa-solid fa-chevron-down auth-chevron"></i>`;
             button.title = 'Sign out';
             button.onclick = () => { menu?.classList.toggle('open'); menu?.setAttribute('aria-hidden', String(!menu.classList.contains('open'))); };
-            settings && (settings.onclick = () => { menu?.classList.remove('open'); location.href = '/settings.html'; });
             logout && (logout.onclick = async () => { button.disabled = true; menu?.classList.remove('open'); await signOut(); showSyncNotice('Logged out successfully', 'error'); updateAuthButton(); button.disabled = false; });
         } else {
             button.classList.remove('is-signed-in');

@@ -5562,6 +5562,15 @@ body.trailer-open {
         width: calc(62% - 1.7rem) !important;
         bottom: 0.72rem !important;
     }
+
+    #continue-watching-grid .continue-play-overlay {
+        width: 46px !important;
+        min-width: 46px !important;
+        height: 46px !important;
+        aspect-ratio: 1 / 1;
+        padding: 0 !important;
+        border-radius: 50% !important;
+    }
 }
 
 /* Error Page Styles */
@@ -6430,6 +6439,12 @@ body.watch-party-home-open {
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
         gap: 1rem !important;
     }
+}
+
+/* Give the Similar Finds title and year a little more breathing room from
+   the bottom edge of the poster. */
+.modal-similar-section .movie-card-info {
+    transform: translateY(0);
 }
 
 @media (max-width: 768px) and (orientation: landscape) {
