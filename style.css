@@ -214,10 +214,11 @@ body {
     background: linear-gradient(135deg, rgba(229, 9, 20, .2), rgba(255, 77, 77, .15));
     color: #ff6b6b;
     font-size: .92rem;
-    font-weight: 800;
+    font-weight: 850 !important;
+    text-shadow: 0 0 8px rgba(244, 114, 182, 0.28);
     cursor: pointer;
     box-shadow: 0 10px 25px rgba(229, 9, 20, .2), inset 0 1px 0 rgba(255, 255, 255, .1);
-    transition: var(--transition);
+    transition: transform 0.28s ease, filter 0.28s ease;
 }
 
 #all-media-more-btn:hover:not(:disabled) {
@@ -931,6 +932,13 @@ header.scrolled {
     transition: filter 0.35s ease;
 }
 
+@media (max-width: 768px) and (orientation: portrait) {
+    .hero {
+        background-size: cover;
+        background-position: center center;
+    }
+}
+
 .hero.is-switching {
     filter: saturate(1.08) brightness(1.04);
 }
@@ -1468,6 +1476,33 @@ header.scrolled {
     border-color: rgba(229, 9, 20, 0.4);
 }
 
+.latest-feed-status {
+    grid-column: 1 / -1;
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border: 1px dashed rgba(229, 9, 20, 0.35);
+    border-radius: 18px;
+    color: var(--text-muted);
+    background: rgba(10, 10, 14, 0.42);
+}
+
+.latest-feed-status i {
+    color: var(--primary);
+    animation: latest-feed-spin 1s linear infinite;
+}
+
+@keyframes latest-feed-spin {
+    to { transform: rotate(360deg); }
+}
+
+.movie-card:hover img {
+    transform: scale(1.035);
+    filter: brightness(0.78) saturate(1.08);
+}
+
 .movie-card img {
     width: 100%;
     height: 100%;
@@ -1482,8 +1517,8 @@ header.scrolled {
     bottom: 0;
     left: 0;
     width: 100%;
-    padding: 1.5rem 1rem 1rem;
-    background: linear-gradient(to top, rgba(0, 0, 0, 0.42) 0%, transparent 100%);
+    padding: 3.4rem 0.9rem 0.85rem;
+    background: linear-gradient(to top, rgba(3, 5, 10, 0.98) 0%, rgba(3, 5, 10, 0.9) 48%, rgba(3, 5, 10, 0.12) 100%);
     opacity: 0;
     transform: translateY(20px);
     transition: var(--transition);
@@ -1544,12 +1579,15 @@ header.scrolled {
 }
 
 .movie-card-title {
-    font-size: 1rem;
-    font-weight: 600;
-    margin-bottom: 0.5rem;
+    font-size: 0.98rem;
+    font-weight: 800;
+    line-height: 1.2;
+    margin-bottom: 0.45rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    color: #fff;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
 }
 
 .quality-badge {
@@ -1576,6 +1614,124 @@ header.scrolled {
     justify-content: space-between;
     font-size: 0.8rem;
     color: var(--text-muted);
+}
+
+.movie-card-info .movie-card-meta {
+    justify-content: flex-start;
+}
+
+.movie-card-info .movie-card-meta > span:first-child {
+    padding: 4px 10px;
+    border: 1px solid rgba(252, 123, 3, 0.78);
+    border-radius: 999px;
+    background: rgba(13, 15, 24, 0.78);
+    color: #fff0dc;
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 1;
+    box-shadow: inset 0 0 14px rgba(251, 191, 36, 0.08);
+}
+
+.movie-card-info .movie-card-year i {
+    color: #fc7b03;
+    width: 1em;
+    height: 1em;
+    flex: 0 0 1em;
+    font-size: 0.82rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transform: translateY(0);
+    filter: drop-shadow(0 0 5px rgba(252, 123, 3, 0.35));
+}
+
+.movie-card-info .movie-card-year-text {
+    display: inline-flex;
+    align-items: center;
+    height: 1em;
+    line-height: 1;
+    transform: translateY(0);
+}
+
+.year-meta-pill {
+    border-color: rgba(252, 123, 3, 0.78) !important;
+    background: rgba(13, 15, 24, 0.78);
+    color: #fff0dc;
+    box-shadow: inset 0 0 14px rgba(252, 123, 3, 0.08);
+}
+
+.year-meta-pill i {
+    color: #fc7b03 !important;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 0 5px rgba(252, 123, 3, 0.35));
+}
+
+.type-meta-pill {
+    background: rgba(13, 15, 24, 0.78);
+    font-weight: 800;
+    box-shadow: inset 0 0 14px rgba(255, 255, 255, 0.04);
+}
+
+.tv-meta-pill {
+    border-color: rgba(52, 245, 160, 0.68) !important;
+    color: rgba(211, 255, 232, 0.96);
+}
+
+.tv-meta-pill i {
+    color: #34f5a0;
+    filter: drop-shadow(0 0 5px rgba(52, 245, 160, 0.35));
+}
+
+.movie-meta-pill {
+    border-color: rgba(251, 191, 36, 0.72) !important;
+    color: rgba(255, 244, 204, 0.96);
+}
+
+.movie-meta-pill i {
+    color: #fbbf24;
+    filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.35));
+}
+
+.runtime-meta-pill {
+    border-color: rgba(148, 163, 184, 0.5);
+    color: rgba(226, 232, 240, 0.92);
+}
+
+.runtime-meta-pill i {
+    color: #94a3b8;
+}
+
+.episode-count-meta-pill {
+    background: rgba(13, 15, 24, 0.78) !important;
+    border-color: #401430 !important;
+    color: #ffffff !important;
+    font-weight: 900 !important;
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.22);
+    box-shadow: inset 0 0 14px rgba(125, 14, 85, 0.35);
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px;
+    line-height: 1 !important;
+}
+
+.episode-count-meta-pill i {
+    color: #c45a9a !important;
+    filter: drop-shadow(0 0 5px rgba(196, 90, 154, 0.4));
+}
+
+.episode-count-meta-pill .episode-count-label {
+    display: inline-flex;
+    align-items: center;
+    height: 1em;
+    line-height: 1;
 }
 
 .quality-badge {
@@ -2315,6 +2471,15 @@ header.scrolled {
     filter: drop-shadow(0 0 8px rgba(129, 140, 248, 0.55));
 }
 
+/* Portrait phones use the TMDB poster; landscape mobile keeps the desktop
+   backdrop treatment so the wider layout does not lose visual coverage. */
+@media (max-width: 768px) and (orientation: landscape) {
+    .modal-header-bg {
+        background-image: var(--modal-backdrop) !important;
+        background-position: center bottom;
+    }
+}
+
 .continue-card:hover .continue-play-overlay {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1.1);
@@ -2971,18 +3136,71 @@ header.scrolled {
     border: 1px solid var(--pause-surface-border);
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
+    line-height: 1;
+}
+
+.modal-meta-pills .meta-pill i,
+.modal-genres .genre-pill i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+    flex: 0 0 1em;
+    margin: 0;
+    vertical-align: middle;
 }
 
 .rating-pill {
-    background: rgba(250, 204, 21, 0.08);
-    color: #facc15;
-    border: 1px solid rgba(250, 204, 21, 0.15);
+    min-height: 30px;
+    padding: 0 10px;
+    background: rgba(24, 20, 8, 0.86);
+    color: #fcd34d;
+    border: 1px solid rgba(251, 191, 36, 0.72);
+    box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.08);
+    font-weight: 850;
+    line-height: 1;
 }
 
 .rating-pill i {
-    font-size: 0.8rem;
-    margin-right: 4px;
+    color: #facc15;
+    font-size: 0.68rem;
+    margin-right: 3px;
+    line-height: 1;
+}
+
+/* Similar Finds ratings use the same compact pill as card ratings. */
+.modal-similar-section .similar-rating-ring {
+    width: auto;
+    min-width: 62px;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: rgba(24, 20, 8, 0.86);
+    border: 1px solid rgba(251, 191, 36, 0.72);
+    box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.08);
+    animation: none;
+}
+
+.modal-similar-section .similar-rating-ring::before {
+    inset: 0;
+    background: transparent;
+    border: 0;
+}
+
+.modal-similar-section .similar-rating-ring span {
+    color: #fcd34d;
+    font-size: 0.76rem;
+    font-weight: 850;
+    line-height: 1;
+}
+
+.modal-similar-section .similar-rating-ring .rating {
+    color: #facc15;
+    font-size: 0.68rem;
 }
 
 .modal-genres {
@@ -3005,7 +3223,9 @@ header.scrolled {
     transition: all 0.2s ease;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
+    line-height: 1;
 }
 
 .genre-pill i {
@@ -3168,6 +3388,37 @@ header.scrolled {
     color: #fee2e2;
 }
 
+/* Keep badges outside Latest Releases in the same compact outlined-pill
+   language: dark surface, bright border, centered text, and clean spacing. */
+.movie-card .quality-badge,
+.movie-card .new-card-badge,
+.modal-similar-section .similar-type-badge {
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.04);
+}
+
+.modal-similar-section .similar-type-badge {
+    background: rgba(13, 15, 24, 0.78);
+    border-color: rgba(167, 139, 250, 0.68);
+    color: rgba(232, 224, 255, 0.96);
+    padding: 5px 10px;
+    gap: 5px;
+}
+
+.modal-similar-section .similar-type-badge.tv-meta-pill {
+    border-color: rgba(52, 245, 160, 0.68);
+    color: rgba(211, 255, 232, 0.96);
+}
+
+.modal-similar-section .similar-type-badge.movie-meta-pill {
+    border-color: rgba(251, 191, 36, 0.72);
+    color: rgba(255, 244, 204, 0.96);
+}
+
 .new-section-mark {
     display: inline-flex;
     align-items: center;
@@ -3185,7 +3436,7 @@ header.scrolled {
     letter-spacing: .02em;
     vertical-align: middle;
     box-shadow: 0 10px 25px rgba(59, 130, 246, .08);
-    transition: var(--transition);
+    transition: transform 0.28s ease, filter 0.28s ease;
 }
 
 .new-section-mark:hover {
@@ -3876,14 +4127,14 @@ header.scrolled {
 }
 
 .modal-similar-section .similar-year-badge {
-    background: rgba(8, 47, 73, 0.52);
-    border: 1px solid rgba(56, 189, 248, 0.75);
-    color: #bae6fd;
+    background: rgba(13, 15, 24, 0.78);
+    border: 1px solid rgba(252, 123, 3, 0.78);
+    color: #fff0dc;
     min-height: 20px;
     padding-top: 5px;
     padding-bottom: 5px;
-    text-shadow: 0 0 6px rgba(56, 189, 248, 0.28), 0 1px 2px rgba(0, 0, 0, 0.7);
-    box-shadow: 0 6px 16px rgba(14, 116, 144, 0.34), 0 2px 10px rgba(0, 0, 0, 0.55);
+    text-shadow: 0 0 6px rgba(252, 123, 3, 0.28), 0 1px 2px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 6px 16px rgba(194, 65, 12, 0.24), 0 2px 10px rgba(0, 0, 0, 0.55);
 }
 
 .modal-similar-section .similar-badge-meta span {
@@ -3928,8 +4179,10 @@ header.scrolled {
     }
 
     .modal-similar-section .similar-rating-ring {
-        width: 48px;
-        height: 48px;
+        width: auto;
+        min-width: 52px;
+        height: 28px;
+        padding: 0 8px;
         top: 8px;
         left: 8px;
     }
@@ -3984,7 +4237,9 @@ header.scrolled {
     }
 
     .modal-header-bg {
-        background-position: center bottom; /* Adjust bg focus */
+        background-image: var(--modal-poster) !important;
+        background-position: center center;
+        background-size: cover;
     }
 
     .modal-poster-wrapper {
@@ -6174,6 +6429,13 @@ body.watch-party-home-open {
     .modal-similar-section .movie-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
         gap: 1rem !important;
+    }
+}
+
+@media (max-width: 768px) and (orientation: landscape) {
+    .modal-header-bg {
+        background-image: var(--modal-backdrop) !important;
+        background-position: center bottom !important;
     }
 }
 

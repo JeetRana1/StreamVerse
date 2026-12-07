@@ -4350,11 +4350,11 @@ function renderDetailsModal(movie, id, type, provider = '', catalogOptions = nul
                 
                 <div class="modal-meta-pills">
                     <span class="meta-pill rating-pill"><i class="fa-solid fa-star"></i> ${rating}</span>
-                    <span class="meta-pill" style="border-color:#38bdf833">
-                        <i class="fa-solid fa-${type === 'movie' ? 'clock' : 'tv'}" style="color:#38bdf8"></i> ${runtime}
+                    <span class="meta-pill runtime-meta-pill ${type === 'movie' ? '' : 'episode-count-meta-pill'}">
+                        <i class="fa-solid fa-${type === 'movie' ? 'clock' : 'tv'}"></i><span class="episode-count-label">${runtime}</span>
                     </span>
-                    <span class="meta-pill" style="border-color:#4ade8033">
-                        <i class="fa-solid fa-calendar-days" style="color:#4ade80"></i> ${year}
+                    <span class="meta-pill year-meta-pill">
+                        <i class="fa-solid fa-calendar-days"></i> ${year}
                     </span>
                 </div>
 
@@ -4477,18 +4477,18 @@ function renderDetailsModal(movie, id, type, provider = '', catalogOptions = nul
                             if (watchedItem) {
                                 const seasonNo = watchedItem.seasonNo || watchedItem.season || 1;
                                 const episodeNo = watchedItem.episodeNo || watchedItem.episode || 1;
-                                seasonEpisodeBadge = `<span class="similar-type-badge">S${seasonNo}E${episodeNo}</span>`;
+                                seasonEpisodeBadge = `<span class="similar-type-badge tv-meta-pill">S${seasonNo}E${episodeNo}</span>`;
                             } else {
-                                seasonEpisodeBadge = `<span class="similar-type-badge">TV</span>`;
+                                seasonEpisodeBadge = `<span class="similar-type-badge tv-meta-pill">TV</span>`;
                             }
                         } catch (e) {
-                            seasonEpisodeBadge = `<span class="similar-type-badge">TV</span>`;
+                            seasonEpisodeBadge = `<span class="similar-type-badge tv-meta-pill">TV</span>`;
                         }
                     } else {
-                        seasonEpisodeBadge = `<span class="similar-type-badge">TV</span>`;
+                        seasonEpisodeBadge = `<span class="similar-type-badge tv-meta-pill">TV</span>`;
                     }
                 } else {
-                    seasonEpisodeBadge = `<span class="similar-type-badge">MOVIE</span>`;
+                    seasonEpisodeBadge = `<span class="similar-type-badge movie-meta-pill">MOVIE</span>`;
                 }
 
                 return `
@@ -4878,11 +4878,11 @@ function displayHero(item) {
                 <h1 class="hero-title">${title}</h1>
                 <div class="hero-meta">
                     <span class="meta-pill rating-pill"><i class="fa-solid fa-star"></i> ${rating}</span>
-                    <span class="meta-pill" style="border-color:#38bdf833">
-                        <i class="fa-solid fa-calendar-days" style="color:#38bdf8"></i> ${year}
+                    <span class="meta-pill year-meta-pill">
+                        <i class="fa-solid fa-calendar-days"></i> ${year}
                     </span>
-                    <span class="meta-pill" style="border-color:#4ade8033">
-                        <i class="fa-solid fa-${type === 'tv' ? 'tv' : 'film'}" style="color:#4ade80"></i> ${type === 'tv' ? 'TV' : 'Movie'}
+                    <span class="meta-pill type-meta-pill ${type === 'tv' ? 'tv-meta-pill' : 'movie-meta-pill'}">
+                        <i class="fa-solid fa-${type === 'tv' ? 'tv' : 'film'}"></i> ${type === 'tv' ? 'TV' : 'Movie'}
                     </span>
                 </div>
                 <p class="hero-description">${item.description || item.overview || ''}</p>
@@ -7277,7 +7277,7 @@ if (location.pathname.endsWith('/anime.html')) {
             const genres = Array.isArray(item.genres) ? item.genres.slice(0, 3) : [];
             const play = playUrl(item);
             const pills = [
-                year ? `<span class="meta-pill" style="border-color:#38bdf833"><i class="fa-solid fa-calendar-days" style="color:#38bdf8"></i> ${escapeHtml(year)}</span>` : '',
+                year ? `<span class="meta-pill year-meta-pill"><i class="fa-solid fa-calendar-days"></i> ${escapeHtml(year)}</span>` : '',
                 rating ? `<span class="meta-pill rating-pill"><i class="fa-solid fa-star"></i> ${(rating / 10).toFixed(1)}</span>` : '',
                 episodes ? `<span class="meta-pill" style="border-color:#4ade8033"><i class="fa-solid fa-list-ol" style="color:#4ade80"></i> ${episodes} eps</span>` : '',
                 ...genres.map(spotlightGenrePill),

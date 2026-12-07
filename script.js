@@ -4188,8 +4188,14 @@ function initModalTvEpisodes(movie, id, type, provider = '') {
     const defaultSeason = (String(movie?.id || movie?.tmdb_id || movie?.tmdbId || '') === '11436' || /\bbigg\s*boss\b/i.test(String(movie?.title || movie?.name || ''))
         ? seasons.find((season) => Number(season.seasonNo) === 20)
         : null) || seasons.find((season) => Number(season.seasonNo) === 1) || seasons[0];
-    let selectedSeasonNo = Number(defaultSeason?.seasonNo ?? 1);
-    let selectedSeasonUid = String(defaultSeason?._uid || '');
+    const resumeSeasonNo = Number(continueEntry?.seasonNo || continueEntry?.season || 0);
+    const resumeEpisodeNo = Number(continueEntry?.episodeNo || continueEntry?.episode || 0) ||
+        (Number(continueEntry?.episodeIndex) >= 0 ? Number(continueEntry.episodeIndex) + 1 : 0);
+    const resumeSeason = resumeSeasonNo > 0
+        ? seasons.find((season) => Number(season.seasonNo) === resumeSeasonNo)
+        : null;
+    let selectedSeasonNo = Number(resumeSeason?.seasonNo ?? defaultSeason?.seasonNo ?? 1);
+    let selectedSeasonUid = String(resumeSeason?._uid || defaultSeason?._uid || '');
 
     const findModalSeason = (uid, seasonNo) => {
         const uidKey = String(uid || '');
@@ -4221,6 +4227,7 @@ function initModalTvEpisodes(movie, id, type, provider = '') {
         if (!season) season = findModalSeason(selectedSeasonUid, selectedSeasonNo);
         if (!season) return;
         resolveSelectedSeason(season);
+        saveModalUi();
         if (currentLabel) currentLabel.textContent = season?.seasonTitle || `Season ${selectedSeasonNo}`;
         menu.querySelectorAll('.modal-season-option').forEach((option) => {
             const optionUid = String(option.dataset.seasonUid || '');
@@ -4272,6 +4279,30 @@ function initModalTvEpisodes(movie, id, type, provider = '') {
 
     const episodeRanges = new Map();
     let descendingEpisodes = false;
+    let shouldCenterCurrentEpisode = true;
+    const modalUiKey = `sv_modal_episode_ui:${String(type || 'tv').toLowerCase()}:${String(id || '')}`;
+    let savedModalUi = {};
+    try {
+        savedModalUi = JSON.parse(localStorage.getItem(modalUiKey) || '{}') || {};
+        if (!resumeSeasonNo && savedModalUi.seasonNo) {
+            const savedSeason = findModalSeason(savedModalUi.seasonUid, savedModalUi.seasonNo);
+            if (savedSeason) {
+                selectedSeasonNo = Number(savedSeason.seasonNo);
+                selectedSeasonUid = String(savedSeason._uid || '');
+            }
+        }
+        descendingEpisodes = savedModalUi.descending === true;
+    } catch (_) {}
+    const saveModalUi = (extra = {}) => {
+        try {
+            localStorage.setItem(modalUiKey, JSON.stringify({
+                seasonNo: selectedSeasonNo,
+                seasonUid: selectedSeasonUid,
+                descending: descendingEpisodes,
+                ...extra,
+            }));
+        } catch (_) {}
+    };
 const renderSeason = (seasonNoValue, uid) => {
         const seasonNo = Number(seasonNoValue ?? 1);
         const season = findModalSeason(uid, seasonNo);
@@ -4281,7 +4312,17 @@ const renderSeason = (seasonNoValue, uid) => {
         const modalAnimeLike = isModalAnimeLike(movie);
         const rangeKey = String(season._uid || season.seasonNo);
         const rangeCount = Math.ceil(season.episodes.length / 50);
-        const rangeIndex = Math.min(episodeRanges.get(rangeKey) || 0, Math.max(0, rangeCount - 1));
+        let rangeIndexValue;
+        if (Number(season.seasonNo) === resumeSeasonNo && resumeEpisodeNo > 0) {
+            rangeIndexValue = Math.floor((resumeEpisodeNo - 1) / 50);
+        }
+        if (!Number.isFinite(rangeIndexValue)) {
+            rangeIndexValue = episodeRanges.get(rangeKey);
+        }
+        if (!Number.isFinite(rangeIndexValue) && savedModalUi.rangeKey === rangeKey) {
+            rangeIndexValue = Number(savedModalUi.rangeIndex);
+        }
+        const rangeIndex = Math.min(Number.isFinite(rangeIndexValue) ? rangeIndexValue : 0, Math.max(0, rangeCount - 1));
         const rangeStart = rangeIndex * 50;
         let rangeControl = root.querySelector('.modal-episode-ranges');
         if (!rangeControl) {
@@ -4300,6 +4341,7 @@ const renderSeason = (seasonNoValue, uid) => {
         }).join('');
         rangeControl.querySelectorAll('button').forEach(button => button.onclick = () => {
             episodeRanges.set(rangeKey, Number(button.dataset.range));
+            saveModalUi({ rangeKey, rangeIndex: Number(button.dataset.range) });
             renderSeason(season.seasonNo, season._uid || '');
             list.scrollTop = 0;
             rangeControl.querySelector(`[data-range="${button.dataset.range}"]`)?.focus({ preventScroll: true });
@@ -4316,6 +4358,7 @@ const renderSeason = (seasonNoValue, uid) => {
         orderButton.setAttribute('aria-pressed', String(descendingEpisodes));
         orderButton.onclick = () => {
             descendingEpisodes = !descendingEpisodes;
+            saveModalUi();
             renderSeason(season.seasonNo, season._uid || '');
             list.scrollTop = 0;
         };
@@ -4395,6 +4438,16 @@ const renderSeason = (seasonNoValue, uid) => {
                 </button>
             `;
         }).join('');
+
+        if (shouldCenterCurrentEpisode) {
+            shouldCenterCurrentEpisode = false;
+            requestAnimationFrame(() => {
+                list.querySelector('.currently-watching')?.scrollIntoView({
+                    block: 'center',
+                    behavior: 'auto',
+                });
+            });
+        }
 
         list.querySelectorAll('.modal-episode-item').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -4703,7 +4756,7 @@ function renderDetailsModal(movie, id, type, provider = '') {
 
     modalBody.innerHTML = `
         <div class="modal-header-container">
-            <div class="modal-header-bg ${hasTrailer ? 'trailer-clickable' : ''}" style="background-image:url('${cover}')" ${hasTrailer ? `id="modal-hero-bg" data-trailer-url="${safeTrailerUrl}" data-cover="${safeCover}"` : ''}>
+            <div class="modal-header-bg ${hasTrailer ? 'trailer-clickable' : ''}" style="--modal-backdrop:url('${cover}');--modal-poster:url('${poster}');background-image:var(--modal-backdrop)" ${hasTrailer ? `id="modal-hero-bg" data-trailer-url="${safeTrailerUrl}" data-cover="${safeCover}"` : ''}>
                 <div class="modal-header-overlay-vignette"></div>
                 ${hasTrailer ? '<div class="trailer-play-icon"><i class="fa-solid fa-play"></i></div>' : ''}
             </div>
@@ -4727,11 +4780,11 @@ function renderDetailsModal(movie, id, type, provider = '') {
                 
                 <div class="modal-meta-pills">
                     <span class="meta-pill rating-pill"><i class="fa-solid fa-star"></i> ${rating}</span>
-                    <span class="meta-pill" style="border-color:#38bdf833">
-                        <i class="fa-solid fa-${type === 'movie' ? 'clock' : 'tv'}" style="color:#38bdf8"></i> ${runtime}
+                    <span class="meta-pill runtime-meta-pill ${type === 'movie' ? '' : 'episode-count-meta-pill'}">
+                        <i class="fa-solid fa-${type === 'movie' ? 'clock' : 'tv'}"></i><span class="episode-count-label">${runtime}</span>
                     </span>
-                    <span class="meta-pill" style="border-color:#4ade8033">
-                        <i class="fa-solid fa-calendar-days" style="color:#4ade80"></i> ${year}
+                    <span class="meta-pill year-meta-pill">
+                        <i class="fa-solid fa-calendar-days"></i> ${year}
                     </span>
                 </div>
 
@@ -4862,19 +4915,19 @@ function renderDetailsModal(movie, id, type, provider = '') {
                                 const seasonNo = seasonInfo.seasonNo;
                                 const episodeNo = Number(watchedItem.episodeNo || watchedItem.episode || 1);
                                 seasonEpisodeBadge = seasonInfo.isSpecial
-                                    ? `<span class="similar-type-badge">Special EP${episodeNo}</span>`
-                                    : `<span class="similar-type-badge">S${seasonNo}E${episodeNo}</span>`;
+                                    ? `<span class="similar-type-badge tv-meta-pill">Special EP${episodeNo}</span>`
+                                    : `<span class="similar-type-badge tv-meta-pill">S${seasonNo}E${episodeNo}</span>`;
                             } else {
-                                seasonEpisodeBadge = `<span class="similar-type-badge">TV</span>`;
+                                seasonEpisodeBadge = `<span class="similar-type-badge tv-meta-pill">TV</span>`;
                             }
                         } catch (e) {
-                            seasonEpisodeBadge = `<span class="similar-type-badge">TV</span>`;
+                            seasonEpisodeBadge = `<span class="similar-type-badge tv-meta-pill">TV</span>`;
                         }
                     } else {
-                        seasonEpisodeBadge = `<span class="similar-type-badge">TV</span>`;
+                        seasonEpisodeBadge = `<span class="similar-type-badge tv-meta-pill">TV</span>`;
                     }
                 } else {
-                    seasonEpisodeBadge = `<span class="similar-type-badge">MOVIE</span>`;
+                    seasonEpisodeBadge = `<span class="similar-type-badge movie-meta-pill">MOVIE</span>`;
                 }
 
                 return `
@@ -4929,8 +4982,16 @@ async function hydrateHeroArtwork(items) {
         try {
             const type = getType(item);
             const details = await fetchJsonWithFallback(`/info/${encodeURIComponent(id)}?type=${type}`);
-            const backdrop = details?.cover || details?.backdrop_path || details?.backdropPath;
-            const poster = details?.image || details?.poster_path || details?.posterPath;
+            const backdrop = details?.backdrop_path || details?.backdropPath ||
+                details?.backdrop || details?.cover ||
+                details?.backdropUrl;
+            // The local metadata route has returned `image` for both poster
+            // and backdrop in older responses. Prefer the explicit TMDB
+            // poster fields so portrait hero mode never accidentally uses a
+            // landscape image.
+            const poster = details?.poster_path || details?.posterPath ||
+                details?.poster || details?.posterUrl ||
+                details?.tmdbPoster || details?.image;
             return {
                 ...item,
                 ...(backdrop ? { tmdbBackdrop: backdrop, cover: backdrop } : {}),
@@ -5349,7 +5410,9 @@ function displayHero(item) {
     const title = getTitle(item);
     const year = getYear(item);
     const rating = getRating(item);
-    const bg = getCover(item);
+    const isPortraitHero = typeof window.matchMedia === 'function' &&
+        window.matchMedia('(orientation: portrait)').matches;
+    const bg = isPortraitHero ? (getPoster(item) || getCover(item)) : getCover(item);
     const type = getType(item);
     const id = getCanonicalTmdbId(item, item.id);
     const provider = getDefaultPlaybackProvider(type, getItemProvider(item), isModalAnimeLike(item));
@@ -5367,11 +5430,11 @@ function displayHero(item) {
                 <h1 class="hero-title">${title}</h1>
                 <div class="hero-meta">
                     <span class="meta-pill rating-pill"><i class="fa-solid fa-star"></i> ${rating}</span>
-                    <span class="meta-pill" style="border-color:#38bdf833">
-                        <i class="fa-solid fa-calendar-days" style="color:#38bdf8"></i> ${year}
+                    <span class="meta-pill year-meta-pill">
+                        <i class="fa-solid fa-calendar-days"></i> ${year}
                     </span>
-                    <span class="meta-pill" style="border-color:#4ade8033">
-                        <i class="fa-solid fa-${type === 'tv' ? 'tv' : 'film'}" style="color:#4ade80"></i> ${type === 'tv' ? 'TV' : 'Movie'}
+                    <span class="meta-pill type-meta-pill ${type === 'tv' ? 'tv-meta-pill' : 'movie-meta-pill'}">
+                        <i class="fa-solid fa-${type === 'tv' ? 'tv' : 'film'}"></i> ${type === 'tv' ? 'TV' : 'Movie'}
                     </span>
                 </div>
                 <p class="hero-description">${item.description || item.overview || ''}</p>
@@ -5667,8 +5730,7 @@ if (watchedItem) {
             <div class="movie-card-info">
                 <h3 class="movie-card-title">${title}</h3>
                 <div class="movie-card-meta">
-                    <span>${year}</span>
-                    <span><i class="fa-solid fa-star rating"></i> ${rating}</span>
+                    <span class="movie-card-year"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i><span class="movie-card-year-text">${year}</span></span>
                 </div>
             </div>
         `;
@@ -5897,9 +5959,24 @@ async function fetchPlay4uLatest(page = 1, append = false, signal = null, retry 
         return true;
     } catch (error) {
         console.warn('Play4u latest feed unavailable:', error?.message || error);
+        if (!append && retry < 2 && !(error?.name === 'AbortError')) {
+            const retryDelay = retry === 0 ? 700 : 1800;
+            await new Promise((resolve) => setTimeout(resolve, retryDelay));
+            return fetchPlay4uLatest(page, append, signal, retry + 1);
+        }
         // Never remove already-loaded releases when a later page times out.
-        // The user can retry View More without losing the current category.
-        if (!append && !latestItems.length) latestSection.style.display = 'none';
+        // Keep the section visible so a temporary feed failure does not make
+        // the user refresh the entire homepage.
+        if (!append && !latestItems.length) {
+            latestSection.style.display = '';
+            latestGrid.style.display = 'grid';
+            latestGrid.innerHTML = `
+                <div class="latest-feed-status" role="status">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>Latest releases are taking a moment to load…</span>
+                </div>
+            `;
+        }
         if (latestMoreBtn && append) {
             latestMoreBtn.disabled = false;
             latestMoreBtn.innerHTML = '<i class="fa-solid fa-plus"></i> View More';
