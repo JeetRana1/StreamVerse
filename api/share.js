@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
         const tags = `<meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="Watch ${escapeHtml(slug)} on StreamVerse."><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}">${image ? `<meta property="og:image" content="${image}"><meta name="twitter:image" content="${image}">` : ''}`;
         html = html.replace(/^\s*<meta\s+(?:property="og:[^"]+"|name="twitter:[^"]+")\s+[^>]*>\s*$/gim, '');
         html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
-        html = html.replace('</head>', `${tags}\n</head>`);
+        html = html.replace('</head>', `<base href="/">\n${tags}\n</head>`);
         html = html.replace('</body>', `<script>location.replace(${JSON.stringify(target)});</script></body>`);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
@@ -55,7 +55,7 @@ module.exports = async (req, res) => {
         const tags = `<meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="Watch ${escapeHtml(slug)} Season ${season} Episode ${episode} on StreamVerse."><meta property="og:type" content="video.other"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}">${image ? `<meta property="og:image" content="${image}"><meta name="twitter:image" content="${image}">` : ''}`;
         html = html.replace(/^\s*<meta\s+(?:property="og:[^"]+"|name="twitter:[^"]+")\s+[^>]*>\s*$/gim, '');
         html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
-        html = html.replace('</head>', `${tags}\n</head>`);
+        html = html.replace('</head>', `<base href="/">\n${tags}\n</head>`);
         html = html.replace('</body>', `<script>location.replace(${JSON.stringify(target)});</script></body>`);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
