@@ -5,6 +5,7 @@
     { "src": "^/$", "dest": "/api/share" },
     { "src": "^/index\\.html$", "dest": "/api/share" },
     { "src": "^/watch/.*$", "dest": "/api/share" },
+    { "src": "^/type=(movie|tv)/id=[^/]+/.*$", "dest": "/api/share" },
     { "src": "^/player$", "dest": "/api/share" },
     { "src": "^/manga$", "dest": "/manga.html" },
     { "handle": "filesystem" }

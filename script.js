@@ -197,14 +197,11 @@ function handleWatchlistToggle(id, type, provider) {
 let shareCopyTimer;
 async function copyMovieShareUrl() {
     const btn = document.getElementById('modal-share-btn');
-    const shareUrl = new URL(window.location.href);
-    if (currentModalMovie) {
-        shareUrl.searchParams.set('title', getTitle(currentModalMovie));
-        shareUrl.searchParams.set('image', getPoster(currentModalMovie));
-    }
-    // Give Discord and other link unfurlers a fresh URL for each share.
-    shareUrl.searchParams.set('sv', Date.now().toString(36));
-    const url = shareUrl.toString();
+    const type = currentModalMovie?.media_type === 'tv' || currentModalMovie?.type === 'tv' ? 'tv' : 'movie';
+    const id = currentModalMovie?.id || new URL(window.location.href).searchParams.get('movie');
+    const title = getTitle(currentModalMovie) || 'StreamVerse';
+    const slug = String(title).trim().replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '');
+    const url = `${window.location.origin}/type=${type}/id=${encodeURIComponent(id)}/${encodeURIComponent(slug)}`;
     try {
         if (navigator.clipboard?.writeText) {
             await navigator.clipboard.writeText(url);
