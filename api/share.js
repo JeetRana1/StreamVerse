@@ -29,6 +29,7 @@ module.exports = (req, res) => {
         tags.push(`<meta name="twitter:image" content="${escapeHtml(image)}">`);
     }
     html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(pageTitle)}</title>`);
+    html = html.replace(/^\s*<meta\s+(?:property="og:(?:title|description|image|type)"|name="twitter:(?:card|title|description|image)")\s+[^>]*>\s*$/gim, '');
     html = html.replace('</head>', `${tags.join('')}\n</head>`);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
