@@ -5518,6 +5518,12 @@ function getProxiedUrl(url, referer = '') {
          function getShareEpisodeUrl() {
              const shareUrl = new URL(location.href);
              ['t', 'time', 'start', 'startTime', 'resume'].forEach((key) => shareUrl.searchParams.delete(key));
+             const episode = tvSeasons?.[curSeason]?.episodes?.[curEpisode] || null;
+             const title = getDisplayMediaTitle(currentMediaInfo?.title || currentMediaInfo?.name || 'StreamVerse');
+             const image = getEpisodeThumbnailUrl(episode);
+             if (title && title !== 'StreamVerse') shareUrl.searchParams.set('title', `${title} - ${URL_SEASON_TITLE || `Season ${URL_SEASON}`} Episode ${URL_EPISODE || curEpisode + 1}`);
+             if (image) shareUrl.searchParams.set('image', image);
+             shareUrl.searchParams.set('sv', Date.now().toString(36));
              return shareUrl.toString();
          }
 
