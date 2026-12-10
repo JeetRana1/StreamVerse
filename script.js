@@ -202,6 +202,8 @@ async function copyMovieShareUrl() {
         shareUrl.searchParams.set('title', getTitle(currentModalMovie));
         shareUrl.searchParams.set('image', getPoster(currentModalMovie));
     }
+    // Give Discord and other link unfurlers a fresh URL for each share.
+    shareUrl.searchParams.set('sv', Date.now().toString(36));
     const url = shareUrl.toString();
     try {
         if (navigator.clipboard?.writeText) {
