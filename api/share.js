@@ -7,7 +7,7 @@ function escapeHtml(value) {
     }[char]));
 }
 
-module.exports = (req, res) => {
+module.exports = async (req, res) => {
     const pathname = String(req.url || '').split('?')[0];
     const readable = pathname.match(/^\/watch\/id=([^/]+)\/([^/]+)\/s(\d+)\/e(\d+)$/i);
     if (readable) {
@@ -16,8 +16,24 @@ module.exports = (req, res) => {
         const season = Number(readable[3]);
         const episode = Number(readable[4]);
         const target = `/player?id=${encodeURIComponent(id)}&type=tv&apiSource=prod&season=${season}&episode=${episode}&seasonTitle=Season%20${season}&episodeId=${encodeURIComponent(`${id}-s${season}e${episode}`)}&seasonIndex=${Math.max(0, season - 1)}&seasonPart=0`;
-        res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
-        res.end();
+        let image = '';
+        try {
+            const response = await fetch(`https://streamverse-api.duckdns.org/meta/tmdb/info/${encodeURIComponent(id)}?type=tv&season=${season}&details=true`);
+            const data = await response.json();
+            const ep = Array.isArray(data?.episodes) ? data.episodes.find((item) => Number(item.episode_number) === episode) : null;
+            if (ep?.still_path) image = `https://image.tmdb.org/t/p/w780${ep.still_path}`;
+        } catch (_) {}
+        const playerPath = path.join(process.cwd(), 'public', 'player.html');
+        let html = fs.readFileSync(fs.existsSync(playerPath) ? playerPath : path.join(process.cwd(), 'player.html'), 'utf8');
+        const title = `StreamVerse | ${slug.replace(/\b\w/g, (char) => char.toUpperCase())} — Season ${season} Episode ${episode}`;
+        const tags = `<meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="Watch ${escapeHtml(slug)} Season ${season} Episode ${episode} on StreamVerse."><meta property="og:type" content="video.other"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}">${image ? `<meta property="og:image" content="${image}"><meta name="twitter:image" content="${image}">` : ''}`;
+        html = html.replace(/^\s*<meta\s+(?:property="og:[^"]+"|name="twitter:[^"]+")\s+[^>]*>\s*$/gim, '');
+        html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
+        html = html.replace('</head>', `${tags}\n</head>`);
+        html = html.replace('</body>', `<script>location.replace(${JSON.stringify(target)});</script></body>`);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
+        res.status(200).send(html);
         return;
     }
     const title = String(req.query?.title || 'StreamVerse').trim().slice(0, 200);
