@@ -18,7 +18,7 @@ module.exports = async (req, res) => {
         const slug = decodeURIComponent(media[3]).replace(/-/g, ' ');
         const target = `/?movie=${encodeURIComponent(id)}&type=${type}`;
         if (!isCrawler) {
-            res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+            res.writeHead(302, { Location: target, 'Cache-Control': 'no-store', Vary: 'User-Agent' });
             res.end();
             return;
         }
@@ -38,7 +38,8 @@ module.exports = async (req, res) => {
         html = html.replace('</head>', `<base href="/">\n${tags}\n</head>`);
         html = html.replace('</body>', `<script>location.replace(${JSON.stringify(target)});</script></body>`);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Vary', 'User-Agent');
         res.status(200).send(html);
         return;
     }
@@ -50,7 +51,7 @@ module.exports = async (req, res) => {
         const episode = Number(readable[4]);
         const target = `/player?id=${encodeURIComponent(id)}&type=tv&apiSource=prod&season=${season}&episode=${episode}&seasonTitle=Season%20${season}&episodeId=${encodeURIComponent(`${id}-s${season}e${episode}`)}&seasonIndex=${Math.max(0, season - 1)}&seasonPart=0`;
         if (!isCrawler) {
-            res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+            res.writeHead(302, { Location: target, 'Cache-Control': 'no-store', Vary: 'User-Agent' });
             res.end();
             return;
         }
@@ -70,7 +71,8 @@ module.exports = async (req, res) => {
         html = html.replace('</head>', `<base href="/">\n${tags}\n</head>`);
         html = html.replace('</body>', `<script>location.replace(${JSON.stringify(target)});</script></body>`);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Vary', 'User-Agent');
         res.status(200).send(html);
         return;
     }
