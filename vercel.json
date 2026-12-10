@@ -1,9 +1,10 @@
 {
   "buildCommand": "node generate-firebase-config.js",
   "outputDirectory": "public",
-  "rewrites": [
-    { "source": "/", "destination": "/api/share" },
-    { "source": "/player", "destination": "/player.html" },
-    { "source": "/manga", "destination": "/manga.html" }
+  "routes": [
+    { "src": "^/$", "dest": "/api/share" },
+    { "src": "^/player$", "dest": "/player.html" },
+    { "src": "^/manga$", "dest": "/manga.html" },
+    { "handle": "filesystem" }
   ]
 }
