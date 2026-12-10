@@ -8,6 +8,18 @@ function escapeHtml(value) {
 }
 
 module.exports = (req, res) => {
+    const pathname = String(req.url || '').split('?')[0];
+    const readable = pathname.match(/^\/watch\/id=([^/]+)\/([^/]+)\/s(\d+)\/e(\d+)$/i);
+    if (readable) {
+        const id = decodeURIComponent(readable[1]);
+        const slug = decodeURIComponent(readable[2]).replace(/-/g, ' ');
+        const season = Number(readable[3]);
+        const episode = Number(readable[4]);
+        const target = `/player?id=${encodeURIComponent(id)}&type=tv&apiSource=prod&season=${season}&episode=${episode}&seasonTitle=Season%20${season}&episodeId=${encodeURIComponent(`${id}-s${season}e${episode}`)}&seasonIndex=${Math.max(0, season - 1)}&seasonPart=0`;
+        res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+    }
     const title = String(req.query?.title || 'StreamVerse').trim().slice(0, 200);
     const image = String(req.query?.image || '').trim();
     const pageTitle = title === 'StreamVerse' ? title : `StreamVerse | ${title}`;

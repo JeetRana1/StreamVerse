@@ -5516,17 +5516,16 @@ function getProxiedUrl(url, referer = '') {
          const volumeMenu = document.getElementById('volumeMenu');
 
          function getShareEpisodeUrl() {
-             const shareUrl = new URL(location.href);
-             ['t', 'time', 'start', 'startTime', 'resume'].forEach((key) => shareUrl.searchParams.delete(key));
              const episodeMeta = getEpisodeDisplayMetadataForPosition(curSeason, curEpisode);
              const episode = episodeMeta.ep || null;
              const title = getDisplayMediaTitle(currentMediaInfo?.title || currentMediaInfo?.name || 'StreamVerse');
              const image = getEpisodeThumbnailUrl(episode, episodeMeta.tmdbEpisode);
              const episodeTitle = episodeMeta.title || `${URL_SEASON_TITLE || `Season ${URL_SEASON}`} Episode ${URL_EPISODE || curEpisode + 1}`;
-             if (title && title !== 'StreamVerse') shareUrl.searchParams.set('title', `${title} - ${episodeTitle}`);
-             if (image) shareUrl.searchParams.set('image', image);
-             shareUrl.searchParams.set('sv', Date.now().toString(36));
-             return shareUrl.toString();
+             const slug = String(title || 'streamverse').trim().toLowerCase()
+                 .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'streamverse';
+             const season = Number(URL_SEASON || curSeason + 1) || 1;
+             const episodeNo = Number(URL_EPISODE || curEpisode + 1) || 1;
+             return `${location.origin}/watch/id=${encodeURIComponent(TMDB_ID)}/${slug}/s${season}/e${episodeNo}`;
          }
 
          function getDisplayMediaTitle(value) {
