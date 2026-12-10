@@ -9,12 +9,19 @@ function escapeHtml(value) {
 
 module.exports = async (req, res) => {
     const pathname = String(req.url || '').split('?')[0];
+    const userAgent = String(req.headers?.['user-agent'] || '');
+    const isCrawler = /bot|crawler|spider|facebookexternalhit|discord|instagram|whatsapp|twitter|slack|telegram/i.test(userAgent);
     const media = pathname.match(/^\/type=(movie|tv)\/id=([^/]+)\/(.+)$/i);
     if (media) {
         const type = media[1].toLowerCase();
         const id = decodeURIComponent(media[2]);
         const slug = decodeURIComponent(media[3]).replace(/-/g, ' ');
         const target = `/?movie=${encodeURIComponent(id)}&type=${type}`;
+        if (!isCrawler) {
+            res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+            res.end();
+            return;
+        }
         let image = '';
         try {
             const response = await fetch(`https://streamverse-api.duckdns.org/meta/tmdb/info/${encodeURIComponent(id)}?type=${type}`);
@@ -42,6 +49,11 @@ module.exports = async (req, res) => {
         const season = Number(readable[3]);
         const episode = Number(readable[4]);
         const target = `/player?id=${encodeURIComponent(id)}&type=tv&apiSource=prod&season=${season}&episode=${episode}&seasonTitle=Season%20${season}&episodeId=${encodeURIComponent(`${id}-s${season}e${episode}`)}&seasonIndex=${Math.max(0, season - 1)}&seasonPart=0`;
+        if (!isCrawler) {
+            res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+            res.end();
+            return;
+        }
         let image = '';
         try {
             const response = await fetch(`https://streamverse-api.duckdns.org/meta/tmdb/info/${encodeURIComponent(id)}?type=tv&season=${season}&details=true`);
