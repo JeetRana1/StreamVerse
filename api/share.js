@@ -10,7 +10,7 @@ function escapeHtml(value) {
 module.exports = (req, res) => {
     const title = String(req.query?.title || 'StreamVerse').trim().slice(0, 200);
     const image = String(req.query?.image || '').trim();
-    const pageTitle = title === 'StreamVerse' ? title : `${title} | StreamVerse`;
+    const pageTitle = title === 'StreamVerse' ? title : `StreamVerse | ${title}`;
     const candidates = [
         path.join(process.cwd(), 'public', 'index.html'),
         path.join(process.cwd(), 'index.html'),
