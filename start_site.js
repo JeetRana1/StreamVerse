@@ -365,6 +365,23 @@ const server = http.createServer((req, res) => {
     }
 
     const requestPath = String(req.url || '/').split('?')[0] || '/';
+    const movieShare = requestPath.match(/^\/watch\/id=([^/]+)\/type=movie\/([^/]+)$/i);
+    const tvShare = requestPath.match(/^\/watch\/id=([^/]+)\/([^/]+)\/s(\d+)\/e(\d+)$/i);
+    if (movieShare || tvShare) {
+        const query = new URLSearchParams();
+        query.set('id', decodeURIComponent((movieShare || tvShare)[1]));
+        query.set('type', movieShare ? 'movie' : 'tv');
+        query.set('apiSource', 'local');
+        if (tvShare) {
+            query.set('season', tvShare[3]);
+            query.set('episode', tvShare[4]);
+            query.set('seasonTitle', `Season ${tvShare[3]}`);
+            query.set('episodeId', `${decodeURIComponent(tvShare[1])}-s${tvShare[3]}e${tvShare[4]}`);
+        }
+        res.writeHead(302, { Location: `/player?${query.toString()}`, 'Cache-Control': 'no-store' });
+        res.end();
+        return;
+    }
     const routeMap = {
         '/': 'index.html',
         '/player': 'player.html',

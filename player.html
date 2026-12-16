@@ -2751,34 +2751,36 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background: var(--glass);
-            border: 1px solid var(--glass-border);
-            backdrop-filter: blur(20px);
-            border-radius: 20px;
-            padding: 3rem 2.5rem;
-            text-align: center;
-            max-width: 400px;
+            background: #171717;
+            border: 1px solid #383838;
+            border-radius: 8px;
+            padding: 0;
+            text-align: left;
+            max-width: 510px;
             width: calc(100% - 2rem);
             z-index: 400;
             display: none;
+            overflow: hidden;
+            box-shadow: 0 24px 80px #0009;
         }
 
         #error-box i {
-            font-size: 2.8rem;
-            color: var(--primary);
-            margin-bottom: 1rem;
-            display: block;
+            font-size: 2rem;
+            color: #facc15;
+            margin: 0;
         }
 
         #error-box h3 {
-            font-size: 1.2rem;
-            margin-bottom: .5rem;
+            font-size: 1.8rem;
+            line-height: 1.1;
+            margin: 0 0 .7rem;
         }
 
         #error-box p {
-            color: var(--muted);
-            font-size: .9rem;
-            line-height: 1.6;
+            color: #aaa;
+            font-size: .85rem;
+            line-height: 1.5;
+            margin: 0;
         }
 
         #error-box .retry-btn i {
@@ -2796,15 +2798,15 @@
 
         #error-next-episode-btn { display: none; }
 
-        #error-box .retry-btn + .retry-btn { margin-left: .8rem; }
+        #error-box .retry-btn + .retry-btn { margin-left: 0; }
 
         .retry-btn {
-            margin-top: 1.5rem;
-            background: var(--primary);
-            border: none;
-            color: #fff;
-            padding: .7rem 1.8rem;
-            border-radius: 8px;
+            margin-top: 0;
+            background: #eeeae1;
+            border: 1px solid #eeeae1;
+            color: #171717;
+            padding: .8rem 1rem;
+            border-radius: 4px;
             cursor: pointer;
             font-size: .9rem;
             font-weight: 600;
@@ -2815,8 +2817,24 @@
             opacity: .85;
         }
 
+        #error-box .error-ticket-top { display:flex; justify-content:space-between; align-items:center; padding:12px 20px; border-bottom:1px solid #333; color:#eee; font:700 10px monospace; letter-spacing:1px; }
+        #error-box .error-ticket-body { display:flex; gap:24px; padding:30px 24px; }
+        #error-box .error-ticket-mark { flex:0 0 100px; border-right:1px dashed #494949; padding-right:20px; display:flex; align-items:center; justify-content:center; }
+        #error-box .error-ticket-copy { min-width:0; }
+        #error-box .error-ticket-copy > span { display:block; color:#aaa; font-size:13px; margin-bottom:10px; }
+        #error-box .error-status { display:flex; gap:9px; padding:12px 22px; background:#24221b; border-block:1px solid #393427; color:#d9c17c; font:11px monospace; letter-spacing:1px; }
+        #error-box .error-status span:last-child { margin-left:auto; color:#8d8570; }
+        #error-box .error-status-dot { width:6px; height:6px; margin-top:3px; background:#d9c17c; border-radius:50%; }
+        #error-box .error-ticket-actions { display:flex; gap:12px; padding:16px 20px; }
+        #error-box .error-ticket-actions .retry-btn { flex:1; }
+        #error-box .error-ticket-actions .retry-btn:first-child { background:transparent; border-color:#444; color:#ccc; }
+
         @media (max-width: 480px) {
             #error-box .retry-btn + .retry-btn { margin-left: 0; margin-top: .7rem; }
+            #error-box .error-ticket-body { gap:16px; padding:20px 18px; }
+            #error-box .error-ticket-mark { flex-basis:72px; padding-right:14px; }
+            #error-box h3 { font-size:1.5rem; }
+            #error-box .error-ticket-actions { padding:12px 18px; }
         }
 
         ::-webkit-scrollbar {
@@ -4558,7 +4576,7 @@
     <!-- LOADER -->
     <div id="loader">
         <div class="loader-inner">
-            <div class="loader-logo"><span>Stream</span>Verse</div>
+            <div class="loader-logo">Stream<span>Verse</span></div>
             <div id="loader-title">Loading...</div>
             <div id="loader-sub">Connecting to API</div>
             <div class="spinner"></div>
@@ -4788,15 +4806,21 @@
 
     <!-- ERROR -->
     <div id="error-box">
-        <i class="fa-solid fa-triangle-exclamation"></i>
-        <span style="position:relative;display:block;margin-bottom:.65rem;color:#ff7882;font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;">Playback issue</span>
-        <h3 id="err-title">Stream Unavailable</h3>
-        <p id="err-msg">No providers could find a stream for this title.</p>
-        <button class="retry-btn" onclick="location.reload()"><i class="fa-solid fa-rotate-right"></i> Try
-            Again</button>
-        <button class="retry-btn" id="error-next-episode-btn" type="button">
-            <i class="fa-solid fa-forward-step"></i> Next Episode
-        </button>
+        <div class="error-ticket-top"><span>STREAM<span style="color:#e50914">VERSE</span> / PLAYBACK</span></div>
+        <div class="error-ticket-body">
+            <div class="error-ticket-mark"><i class="fa-solid fa-triangle-exclamation"></i></div>
+            <div class="error-ticket-copy">
+                <span>Playback issue</span>
+                <h3 id="err-title">Stream Unavailable</h3>
+                <p id="err-msg">No providers could find a stream for this title.</p>
+            </div>
+        </div>
+        <div class="error-status"><span class="error-status-dot"></span> STREAM UNAVAILABLE <span>STREAMVERSE</span></div>
+        <div class="error-ticket-actions">
+            <button class="retry-btn" onclick="location.reload()"><i class="fa-solid fa-rotate-right"></i> Try Again</button>
+            <button class="retry-btn error-home-btn" type="button" onclick="location.assign('/')"><i class="fa-solid fa-house"></i> Home</button>
+            <button class="retry-btn" id="error-next-episode-btn" type="button"><i class="fa-solid fa-forward-step"></i> Next Episode</button>
+        </div>
     </div>
     <button class="lock-fab ctrl-icon" id="lockFabBtn" aria-label="Unlock controls" onclick="document.getElementById('uiLockBtn')?.click()">
         <i class="fa-solid fa-lock"></i>
@@ -5515,14 +5539,125 @@ function getProxiedUrl(url, referer = '') {
         const preferencesMenu = document.getElementById('preferencesMenu');
          const volumeMenu = document.getElementById('volumeMenu');
 
+         function showUnreleasedEpisodeDialog(season, episode, latestEpisode) {
+             let dialog = document.getElementById('unreleased-episode-dialog');
+             if (!dialog) {
+                 dialog = document.createElement('dialog');
+                 dialog.id = 'unreleased-episode-dialog';
+                 dialog.setAttribute('aria-labelledby', 'unreleased-title');
+                 dialog.setAttribute('aria-describedby', 'unreleased-message');
+                 dialog.innerHTML = `
+                     <header class="release-ticket-top"><span>STREAM<span style="color:#e50914">VERSE</span> / EPISODES</span><form method="dialog"><button aria-label="Close" class="release-close">×</button></form></header>
+                     <div class="release-ticket-art" hidden><img data-show-art alt=""><span>ON STREAMVERSE</span></div>
+                     <div class="release-ticket-body">
+                         <div class="release-ticket-poster" hidden><img data-show-poster alt=""></div>
+                         <div class="release-ticket-number"><span data-season></span><strong data-number></strong><span>EPISODE</span></div>
+                         <div class="release-ticket-copy"><p data-show></p><h2 id="unreleased-title">Not out yet.</h2><p id="unreleased-message" data-message></p></div>
+                     </div>
+                     <div class="release-status"><span class="release-status-dot"></span> AWAITING RELEASE <span>PLAY4U</span></div>
+                     <footer class="release-ticket-actions"><button data-home>Home <span aria-hidden="true">↗</span></button><button data-latest><span aria-hidden="true">▶</span> <span data-latest-label></span></button></footer>`;
+                 document.body.appendChild(dialog);
+                 const style = document.createElement('style');
+                 style.textContent = `
+                     #unreleased-episode-dialog{margin:auto;width:min(510px,calc(100vw - 32px));padding:0;border:1px solid #383838;border-radius:8px;background:#171717;color:#f1eee7;box-shadow:0 24px 80px #0009;text-align:left;font-family:inherit}
+                     #unreleased-episode-dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
+                     #unreleased-episode-dialog button{font:inherit;cursor:pointer}
+                     #unreleased-episode-dialog button:focus-visible{outline:2px solid #facc15;outline-offset:-4px}
+                     .release-ticket-top{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #333;font:700 10px monospace;letter-spacing:1px}
+                     .release-close{border:0;background:none;color:#aaa;font-size:25px!important;width:32px;height:32px}
+                     .release-ticket-art{height:150px;position:relative;overflow:hidden;border-bottom:1px solid #333}
+                     .release-ticket-art[hidden]{display:none}
+                     .release-ticket-art img{width:100%;height:100%;object-fit:cover;object-position:center 30%;display:block}
+                     .release-ticket-art::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#171717,transparent 85%)}
+                     .release-ticket-art>span{position:absolute;bottom:14px;left:24px;z-index:1;color:#eee;font:10px monospace;letter-spacing:2px}
+                     .release-ticket-body{display:flex;gap:24px;padding:30px 24px}
+                     .release-ticket-poster{display:none}
+                     .release-ticket-poster img{width:72px;height:108px;object-fit:cover;border-radius:3px;display:block}
+                     .release-ticket-number{flex:0 0 100px;border-right:1px dashed #494949;padding-right:20px;display:flex;flex-direction:column;justify-content:center;gap:6px;font:11px monospace;color:#a19d94}
+                     .release-ticket-number strong{font:800 58px/1 'Outfit',sans-serif;letter-spacing:-3px;color:#f1eee7}
+                     .release-ticket-copy{min-width:0}
+                     .release-ticket-copy [data-show]{font-size:13px;color:#aaa;margin:0 0 10px}
+                     .release-ticket-copy h2{font-size:30px;letter-spacing:-1px;line-height:1.1;margin:0 0 12px}
+                     .release-ticket-copy [data-message]{font-size:14px;color:#aaa;line-height:1.6;margin:0}
+                     .release-status{display:flex;align-items:center;gap:9px;background:#24221b;border-top:1px solid #393427;border-bottom:1px solid #393427;padding:12px 22px;color:#d9c17c;font:11px monospace;letter-spacing:1px}
+                     .release-status>span:last-child{margin-left:auto;color:#8d8570}
+                     .release-status-dot{width:6px;height:6px;background:#d9c17c;border-radius:50%}
+                     .release-ticket-actions{display:flex;gap:12px;padding:16px 20px}
+                     .release-ticket-actions button{padding:13px 16px;border-radius:4px;font-size:13px!important;font-weight:700!important}
+                     .release-ticket-actions [data-home]{background:transparent;border:1px solid #444;color:#ccc}
+                     .release-ticket-actions [data-latest]{flex:1;background:#eeeae1;border:1px solid #eeeae1;color:#171717}
+                     .release-ticket-actions button:hover{filter:brightness(.85)}
+                     @media(max-width:400px){.release-ticket-body{gap:16px;padding:24px 18px}.release-ticket-number{flex-basis:78px;padding-right:12px}.release-ticket-number strong{font-size:46px}.release-ticket-copy h2{font-size:26px}}
+                     @media(max-width:600px) and (max-height:600px){#unreleased-episode-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 12px);overflow:visible}.release-ticket-art{display:none!important}.release-ticket-body{padding:16px 18px;gap:16px}.release-ticket-poster{display:block;flex:0 0 72px}.release-ticket-number{flex-basis:72px;padding-right:14px}.release-ticket-copy h2{font-size:23px}.release-ticket-copy [data-message]{font-size:12px;line-height:1.4}.release-ticket-actions{padding:10px 18px}.release-ticket-actions button{padding:10px;font-size:12px!important}}
+                     @media(max-width:600px) and (min-height:601px){#unreleased-episode-dialog{max-height:calc(100dvh - 16px)}.release-ticket-art{display:flex!important;height:138px}.release-ticket-art img{width:100%;object-fit:cover;object-position:center 30%}.release-ticket-art::after{background:linear-gradient(0deg,#171717,transparent 70%)}.release-ticket-body{padding:20px 18px}.release-ticket-poster{display:none}.release-ticket-number{flex-basis:72px}.release-ticket-number strong{font-size:46px}.release-ticket-copy h2{font-size:24px}}
+                     @media (orientation:landscape) and (max-height:600px){#unreleased-episode-dialog{width:min(680px,calc(100vw - 24px));max-height:calc(100dvh - 12px);overflow:visible}.release-ticket-art{display:none!important}.release-ticket-body{padding:18px 22px;gap:16px;align-items:center}.release-ticket-poster{display:block!important;flex:0 0 72px}.release-ticket-poster img{width:72px;height:108px}.release-ticket-number{flex:0 0 72px;padding-right:14px}.release-ticket-number strong{font-size:46px}.release-ticket-copy h2{font-size:24px}.release-ticket-copy [data-message]{font-size:12px;line-height:1.4}.release-ticket-actions{padding:10px 22px}.release-ticket-actions button{padding:10px 14px;font-size:12px!important}}
+                 `;
+                 document.head.appendChild(style);
+                 dialog.querySelector('[data-home]').onclick = () => location.assign('/');
+             }
+             dialog.querySelector('[data-show]').textContent = getDisplayMediaTitle(currentMediaInfo?.title || currentMediaInfo?.name || '');
+             const art = dialog.querySelector('[data-show-art]');
+             const poster = dialog.querySelector('[data-show-poster]');
+             const artPanel = art.parentElement;
+             const posterPanel = poster.parentElement;
+             const info = currentMediaInfo || {};
+             const artCandidates = [...new Set([
+                 info.backdrop_path, info.backdropPath, info.cover, info.backdrop,
+                 info.backdropUrl, info.coverUrl,
+                 resolveMediaPosterUrl(info, URL_IMAGE || currentCoverUrl || ''),
+             ].map(value => buildTmdbImageUrl(value, 'w780')).filter(Boolean))];
+             const posterCandidates = [...new Set([
+                 info.poster_path, info.posterPath, info.poster, info.posterUrl,
+                 resolveMediaPosterUrl(info, URL_IMAGE || currentCoverUrl || ''),
+             ].map(value => buildTmdbImageUrl(value, 'w342')).filter(Boolean))];
+             let artIndex = 0;
+             artPanel.hidden = true;
+             art.alt = `${dialog.querySelector('[data-show]').textContent} artwork`;
+             art.onload = () => { artPanel.hidden = false; };
+             art.onerror = () => {
+                 if (artIndex < artCandidates.length) art.src = artCandidates[artIndex++];
+                 else { artPanel.hidden = true; art.removeAttribute('src'); }
+             };
+             if (artCandidates.length) art.src = artCandidates[artIndex++];
+             else art.removeAttribute('src');
+             let posterIndex = 0;
+             posterPanel.hidden = true;
+             poster.onload = () => { posterPanel.hidden = false; };
+             poster.onerror = () => {
+                 if (posterIndex < posterCandidates.length) poster.src = posterCandidates[posterIndex++];
+                 else { posterPanel.hidden = true; poster.removeAttribute('src'); }
+             };
+             if (posterCandidates.length) poster.src = posterCandidates[posterIndex++];
+             dialog.querySelector('[data-season]').textContent = `SEASON ${season}`;
+             dialog.querySelector('[data-number]').textContent = String(episode).padStart(2, '0');
+             dialog.querySelector('[data-message]').textContent = `This episode isn't available on Play4u. The latest available is Episode ${latestEpisode}.`;
+             dialog.querySelector('[data-latest-label]').textContent = `Watch Episode ${latestEpisode}`;
+             dialog.querySelector('[data-latest]').onclick = () => {
+                 const target = new URL(location.href);
+                 target.searchParams.set('season', String(season));
+                 target.searchParams.set('episode', String(latestEpisode));
+                 target.searchParams.set('episodeId', `${TMDB_ID}-s${season}e${latestEpisode}`);
+                 target.searchParams.set('seasonTitle', `Season ${season}`);
+                 target.searchParams.set('provider', 'play4u');
+                 target.searchParams.set('resume', '0');
+                 target.searchParams.set('t', '0');
+                 ['seasonIndex', 'seasonKey', 'seasonPart', 'absoluteEpisode'].forEach(key => target.searchParams.delete(key));
+                 location.assign(target.toString());
+             };
+             if (!dialog.open) dialog.showModal();
+         }
+
          function getShareEpisodeUrl() {
-             const episodeMeta = getEpisodeDisplayMetadataForPosition(curSeason, curEpisode);
-             const episode = episodeMeta.ep || null;
              const title = getDisplayMediaTitle(currentMediaInfo?.title || currentMediaInfo?.name || 'StreamVerse');
-             const image = getEpisodeThumbnailUrl(episode, episodeMeta.tmdbEpisode);
-             const episodeTitle = episodeMeta.title || `${URL_SEASON_TITLE || `Season ${URL_SEASON}`} Episode ${URL_EPISODE || curEpisode + 1}`;
              const slug = String(title || 'streamverse').trim().toLowerCase()
                  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'streamverse';
+             if (String(MEDIA_TYPE || '').toLowerCase() === 'movie') {
+                 return `${location.origin}/watch/id=${encodeURIComponent(TMDB_ID)}/type=movie/${slug}`;
+             }
+             const episodeMeta = getEpisodeDisplayMetadataForPosition(curSeason, curEpisode);
+             const episode = episodeMeta.ep || null;
+             const image = getEpisodeThumbnailUrl(episode, episodeMeta.tmdbEpisode);
+             const episodeTitle = episodeMeta.title || `${URL_SEASON_TITLE || `Season ${URL_SEASON}`} Episode ${URL_EPISODE || curEpisode + 1}`;
              const season = Number(URL_SEASON || curSeason + 1) || 1;
              const episodeNo = Number(URL_EPISODE || curEpisode + 1) || 1;
              return `${location.origin}/watch/id=${encodeURIComponent(TMDB_ID)}/${slug}/s${season}/e${episodeNo}`;
@@ -5688,7 +5823,12 @@ function getProxiedUrl(url, referer = '') {
         window._flixhqMovieBase = null;
         let currentIsLikelyAnime = false;
         let activeProviders = [...MOVIE_PROVIDERS]; // Initialize with movie providers; refined in init() later
-        let preferredAudioToken = URL_AUDIO || '';
+        // Play4u commonly exposes its first audio playlist only after the
+        // manifest is parsed. Give a fresh navigation the same explicit
+        // Hindi preference that a refreshed URL receives, instead of relying
+        // on hls.js's temporary default track.
+        let preferredAudioToken = URL_AUDIO ||
+            (String(FORCED_PROVIDER || '').toLowerCase() === 'play4u' ? 'hindi' : '');
         function isVegamoviesPlaybackProvider() {
             return false;
         }
@@ -5759,7 +5899,7 @@ function getProxiedUrl(url, referer = '') {
             hdstream4u: { watch: 60000, metaInfo: 12000 },
             // Do not let an unavailable Play4u mirror delay the HDStream fallback.
             // Fail over quickly when this source has no matching title or stream.
-            play4u: { watch: 3000, metaInfo: 3000, animeSearch: 3000, animeInfo: 3000 },
+            play4u: { watch: 8000, metaInfo: 8000, animeSearch: 5000, animeInfo: 8000 },
         };
         const getProviderTimeout = (provider, key, fallbackMs) => {
             const raw = PROVIDER_TIMEOUT_OVERRIDES?.[provider]?.[key];
@@ -6202,6 +6342,7 @@ function getProxiedUrl(url, referer = '') {
                 return null;
             }
             if (!audioCtx) {
+                if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null;
                 const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
                 if (!AudioContextCtor) return null;
                 try {
@@ -6655,11 +6796,12 @@ function getProxiedUrl(url, referer = '') {
             const prefersFastStart = mobileMain || IS_IOS;
             const isConstrained = !isThumbnail && estimateNetworkQuality();
             const isFlixHq = String(provider || '').toLowerCase().includes('flixhq');
-            const isAnimeKai = String(provider || '').toLowerCase().includes('animekai');
-            const isAniKoto = String(provider || '').toLowerCase().includes('anikoto');
-            const isVega = String(provider || '').toLowerCase().includes('vegamovies');
-            const isHdstream = String(provider || '').toLowerCase().includes('hdstream');
-            const isPlay4u = String(provider || '').toLowerCase() === 'play4u';
+             const isAnimeKai = String(provider || '').toLowerCase().includes('animekai');
+             const isAniKoto = String(provider || '').toLowerCase().includes('anikoto');
+             const isVega = String(provider || '').toLowerCase().includes('vegamovies');
+             const isHdstream = String(provider || '').toLowerCase().includes('hdstream');
+             const isPlay4u = String(provider || '').toLowerCase() === 'play4u';
+             const isArchive = String(provider || '').toLowerCase() === 'archive.org';
             const hdstreamStartPosition = isHdstream && Number(startTime || 0) > 0
                 ? Math.ceil((Number(startTime) - 0.01) / 10) * 10 + 0.2
                 : startTime;
@@ -6668,12 +6810,12 @@ function getProxiedUrl(url, referer = '') {
             // (oversized buffers fill up, HLS.js panics Ã¢â€ â€™ stall loop)
             // Keep FlixHQ buffers modest. Large audio buffers can preserve decoder drift
             // after seeks/track refreshes, which sounds like robotic/distorted audio.
-            const backBufferLength = isThumbnail ? 4 : (isVega ? 30 : (isHdstream || isAniKoto ? 20 : (isFlixHq ? 8 : (isAnimeKai ? (mobileMain ? 6 : 10) : (mobileMain ? 8 : 12)))));
-             const maxBufferLength = isThumbnail ? 12 : (isVega ? 60 : (isHdstream ? 180 : (isAniKoto ? 45 : (isFlixHq ? 18 : (isAnimeKai ? (mobileMain ? 10 : 16) : (mobileMain ? 14 : 20))))));
-             const maxMaxBufferLength = isThumbnail ? 24 : (isVega ? 120 : (isHdstream ? 240 : (isAniKoto ? 90 : (isFlixHq ? 30 : (isAnimeKai ? (mobileMain ? 20 : 28) : (mobileMain ? 28 : 40))))));
-            const maxBufferSize = isThumbnail
-                ? 6 * 1024 * 1024
-                : (isVega ? 150 * 1000 * 1000 : (isHdstream || isAniKoto ? 60 * 1000 * 1000 : (isFlixHq ? 36 * 1000 * 1000 : (isAnimeKai ? (mobileMain ? 14 * 1000 * 1000 : 22 * 1000 * 1000) : (mobileMain ? 16 * 1000 * 1000 : 28 * 1000 * 1000)))));
+             const backBufferLength = isThumbnail ? 4 : (isArchive ? 60 : (isVega ? 30 : (isHdstream || isAniKoto ? 20 : (isFlixHq ? 8 : (isAnimeKai ? (mobileMain ? 6 : 10) : (mobileMain ? 8 : 12))))));
+              const maxBufferLength = isThumbnail ? 12 : (isArchive ? 180 : (isVega ? 60 : (isHdstream ? 180 : (isAniKoto ? 45 : (isFlixHq ? 18 : (isAnimeKai ? (mobileMain ? 10 : 16) : (mobileMain ? 14 : 20)))))));
+              const maxMaxBufferLength = isThumbnail ? 24 : (isArchive ? 360 : (isVega ? 120 : (isHdstream ? 240 : (isAniKoto ? 90 : (isFlixHq ? 30 : (isAnimeKai ? (mobileMain ? 20 : 28) : (mobileMain ? 28 : 40)))))));
+             const maxBufferSize = isThumbnail
+                 ? 6 * 1024 * 1024
+                 : (isArchive ? 180 * 1000 * 1000 : (isVega ? 150 * 1000 * 1000 : (isHdstream || isAniKoto ? 60 * 1000 * 1000 : (isFlixHq ? 36 * 1000 * 1000 : (isAnimeKai ? (mobileMain ? 14 * 1000 * 1000 : 22 * 1000 * 1000) : (mobileMain ? 16 * 1000 * 1000 : 28 * 1000 * 1000))))));
 
             return new Hls({
                 // Long VOD seeks are more reliable after the playlist has established
@@ -6686,7 +6828,12 @@ function getProxiedUrl(url, referer = '') {
                  // fetch fragment 1 before applying a resume position. Start
                  // it explicitly after MANIFEST_PARSED instead.
                  autoStartLoad: !isThumbnail && !isHdstream && !isPlay4u,
-                enableWorker: !isThumbnail && !isFlixHq,
+                 // Play4u's signed image-looking segments can make the HLS
+                 // worker blob disappear during a MediaSource recovery. Keep
+                 // this provider on the main thread so a seek cannot outlive
+                 // a torn-down worker and leave hls.js with a null handler.
+                 enableWorker: !isThumbnail && !isFlixHq && !isPlay4u && !isArchive,
+                 renderTextTracksNatively: !(isArchive && String(TMDB_ID) === '452447'),
                 lowLatencyMode: false,
                 backBufferLength: backBufferLength,
                  maxBufferLength: isPlay4u && !isThumbnail
@@ -6713,14 +6860,14 @@ function getProxiedUrl(url, referer = '') {
                 maxAudioFramesDrift: isThumbnail ? 2 : (isVega ? 4 : (isFlixHq ? 8 : 4)),
                 stretchShortVideoTrack: true,
                 forceKeyFrameOnDiscontinuity: true,
-                 maxBufferHole: isThumbnail ? 0.1 : (isVega ? 0.08 : ((isHdstream || isAniKoto || isAnimeKai) ? 0.6 : 0.3)),
+                  maxBufferHole: isThumbnail ? 0.1 : (isArchive ? 0.8 : (isVega ? 0.08 : ((isHdstream || isAniKoto || isAnimeKai) ? 0.6 : 0.3))),
                 startFragPrefetch: !isThumbnail && !isAnimeKai && !isFlixHq,
                 testBandwidth: !isThumbnail,
                 // Play4u's signed range CDN occasionally aborts FetchLoader
                 // requests while the tab is buffering. XhrLoader gives us
                 // stable timeout/retry behavior and still receives the
                 // retokened URL through xhrSetup below.
-                progressive: !isFlixHq && !isPlay4u,
+                 progressive: !isFlixHq && !isPlay4u && !isArchive,
                 // Aggressive recovery for skips and stalls
                 nudgeMaxRetries: isVega ? 15 : (isFlixHq ? 3 : (isHdstream ? 9 : 5)),
                 nudgeOffset: isVega ? 0.1 : (isFlixHq ? 0.04 : 0.1),
@@ -6738,9 +6885,9 @@ function getProxiedUrl(url, referer = '') {
                 // 7-23s to download. Defaults abort fragments at 20s, which fires
                 // fragLoadTimeOut on slow-but-fine segments and drains the buffer.
                 // Give slow segments room to finish instead of killing them early.
-                  fragLoadingTimeOut: isThumbnail ? 10000 : (isHdstream || isAniKoto || isPlay4u ? 45000 : 20000),
-                  manifestLoadingTimeOut: isThumbnail ? 8000 : (isHdstream || isAniKoto ? 60000 : 15000),
-                  levelLoadingTimeOut: isThumbnail ? 5000 : (isHdstream || isAniKoto ? 40000 : 8000),
+                  fragLoadingTimeOut: isThumbnail ? 10000 : (isArchive ? 60000 : (isHdstream || isAniKoto || isPlay4u ? 45000 : 20000)),
+                  manifestLoadingTimeOut: isThumbnail ? 8000 : (isArchive ? 30000 : (isHdstream || isAniKoto ? 60000 : 15000)),
+                  levelLoadingTimeOut: isThumbnail ? 5000 : (isArchive ? 30000 : (isHdstream || isAniKoto ? 40000 : 8000)),
                 // Media-proxy tokens rotate; inject the current one so manifest,
                 // level and fragment requests never carry an expired token.
                 // NB: with `progressive: true`, hls.js swaps XhrLoader for
@@ -6751,9 +6898,9 @@ function getProxiedUrl(url, referer = '') {
                         const retokened = applyCurrentMediaProxyToken(url);
                         if (retokened && retokened !== url) xhr.open('GET', retokened, true);
                     } catch (_) { }
-                    xhr.timeout = isThumbnail
-                        ? (isFlixHq ? 3500 : 5000)
-                        : (isHdstream || isAniKoto ? 45000 : (isVega ? 30000 : (isAnimeKai ? 28000 : (isFlixHq ? 35000 : 25000))));
+                     xhr.timeout = isThumbnail
+                         ? (isFlixHq ? 3500 : 5000)
+                         : (isArchive ? 60000 : (isHdstream || isAniKoto ? 45000 : (isVega ? 30000 : (isAnimeKai ? 28000 : (isFlixHq ? 35000 : 25000)))));
                 },
                 fetchSetup: (context, initParams) => {
                     let url = context ? context.url : '';
@@ -7018,26 +7165,23 @@ function getProxiedUrl(url, referer = '') {
                           ?? stableAvcLevels.at(-1)?.index
                           ?? -1;
                      if (restore >= 0) {
-                         // After a seek, leave the emergency 360p rendition
-                         // and return to Play4u's highest stable 5.1 AVC level.
-                         hlsInst.autoLevelCapping = restore;
-                         hlsInst.loadLevel = restore;
-                         hlsInst.nextLevel = restore;
-                          hlsInst.startLoad(Math.max(0, Number(video?.currentTime || 0)));
-                         setTimeout(() => {
-                             if (hlsInst !== recoveryHls) return;
-                             try {
-                                 // A large seek can leave hls.js' loadLevel
-                                 // pinned to the emergency rendition even
-                                 // after the cap is released.
-                                 if (manualQualityHeight <= 0 && play4uManualQualityLevel < 0) {
-                                     hlsInst.autoLevelCapping = restore;
-                                     hlsInst.loadLevel = restore;
-                                     hlsInst.nextLevel = restore;
-                                      hlsInst.startLoad(Math.max(0, Number(video?.currentTime || 0)));
-                                 }
-                                 svApplyPreferredAudioToHls(hlsInst);
-                             } catch (_) { }
+                         // Release the temporary recovery cap without forcing an
+                         // immediate jump to the highest rendition. Setting
+                         // loadLevel/nextLevel here flushes the just-recovered
+                         // buffer and makes long seeks loop on bursty CDNs.
+                         play4uRecoveryQualityActive = false;
+                         enforcePlay4uAutoQuality(hlsInst);
+                          setTimeout(() => {
+                              if (hlsInst !== recoveryHls) return;
+                              try {
+                                  // A large seek can leave hls.js' loadLevel
+                                  // pinned to the emergency rendition even
+                                  // after the cap is released.
+                                  if (manualQualityHeight <= 0 && play4uManualQualityLevel < 0) {
+                                      enforcePlay4uAutoQuality(hlsInst);
+                                  }
+                                  svApplyPreferredAudioToHls(hlsInst);
+                              } catch (_) { }
                          }, 250);
                      } else {
                          hlsInst.nextLevel = -1;
@@ -7242,7 +7386,11 @@ function getProxiedUrl(url, referer = '') {
         // Keep audio track changes lightweight. Aggressive SourceBuffer removals can corrupt decoding.
         function flushAudioBufferForTrackSwitch(hls) {
             if (!hls || !video) return;
-            if (isCurrentHdstreamStream()) return;
+            // Play4u audio tracks share the same signed video timeline. Stopping
+            // and restarting the loader for every AUDIO_TRACKS_UPDATED event
+            // aborts the current fragment and can leave video/audio append queues
+            // out of sync during a seek. hls.js can switch this track in place.
+            if (isCurrentHdstreamStream() || ['play4u', 'archive.org'].includes(String(currentStreamProvider || '').toLowerCase())) return;
             try {
                 const currentTime = video.currentTime;
                 setTimeout(() => {
@@ -7273,9 +7421,10 @@ function getProxiedUrl(url, referer = '') {
             // generic preference here can lock the player onto the wrong track.
             if (isVegamoviesPlaybackProvider()) return;
 
-            const activeSourceProvider = String(allSources?.[currentIdx]?.provider || '').toLowerCase();
-            const isFlixHqAudio = activeSourceProvider === 'flixhq';
-            const hasExplicitAudioPreference = Boolean(String(URL_AUDIO || preferredAudioToken || preferredSourceLabelMatch || '').trim());
+             const activeSourceProvider = String(allSources?.[currentIdx]?.provider || '').toLowerCase();
+             const isFlixHqAudio = activeSourceProvider === 'flixhq';
+             const isPlay4uAudio = activeSourceProvider === 'play4u' && !isNative;
+             const hasExplicitAudioPreference = Boolean(String(URL_AUDIO || preferredAudioToken || preferredSourceLabelMatch || '').trim());
             if (isFlixHqAudio && !hasExplicitAudioPreference) {
                 return;
             }
@@ -7290,7 +7439,16 @@ function getProxiedUrl(url, referer = '') {
             const anikotoMode = activeSourceProvider === 'anikoto'
                 ? getAnikotoAudioMode({ audioLabel: searchToken || getAnikotoAudioMode(allSources?.[currentIdx]) }) : '';
             if (anikotoMode) searchToken = anikotoMode === 'dubbed' ? 'english' : 'japanese';
-            const normPref = normalizeAudioToken(searchToken);
+             const normPref = normalizeAudioToken(searchToken);
+
+             // Play4u can publish the same language group more than once while
+             // hls.js refreshes the master playlist (for example "Hindi" and
+             // "Hindi (5.1)" at index 0). Re-applying the same selection on
+             // every AUDIO_TRACKS_UPDATED event restarts the audio loader during
+             // seeks and causes video/audio append stalls. Keep the automatic
+             // choice stable for this HLS instance; an explicit user selection
+             // changes preferredAudioToken and is still applied normally.
+             if (isPlay4uAudio && normPref && hls?.__svPlay4uAudioToken === normPref) return;
 
             let targetIdx = -1;
 
@@ -7347,9 +7505,13 @@ function getProxiedUrl(url, referer = '') {
                 targetIdx = def !== -1 ? def : 0;
             }
 
-            if (targetIdx !== -1) {
-                try {
-                    if (isNative) {
+             if (targetIdx !== -1) {
+                 try {
+                     if (isPlay4uAudio && normPref && hls.audioTrack === targetIdx) {
+                         hls.__svPlay4uAudioToken = normPref;
+                         return;
+                     }
+                     if (isNative) {
                         if (!tracks[targetIdx].enabled) {
                             tracks.forEach((t, i) => { t.enabled = (i === targetIdx); });
                             
@@ -7361,14 +7523,20 @@ function getProxiedUrl(url, referer = '') {
                             const sel = tracks[targetIdx];
                             console.log(`[native-audio] Successfully auto-switched to index ${targetIdx} (${sel.label || sel.language})`);
                         }
-                    } else if (hls.audioTrack !== targetIdx) {
-                        // ENHANCED: Smooth buffer flushing before track switch
-                        flushAudioBufferForTrackSwitch(hls);
-                        hls.audioTrack = targetIdx;
+                      } else if (hls.audioTrack !== targetIdx) {
+                         // Play4u audio tracks share the same signed timeline.
+                         // Flushing its SourceBuffers during startup can
+                         // discard the first audio append and leave a fresh
+                         // navigation silent until refresh. hls.js can switch
+                         // this track in place; keep flushing for providers
+                         // that need the older recovery path.
+                         if (!isPlay4uAudio) flushAudioBufferForTrackSwitch(hls);
+                         hls.audioTrack = targetIdx;
                         const sel = tracks[targetIdx];
-                        console.log(`[hls-audio] Successfully auto-switched to index ${targetIdx} (${sel.name || sel.lang})`);
-                    }
-                } catch (e) {
+                         console.log(`[hls-audio] Successfully auto-switched to index ${targetIdx} (${sel.name || sel.lang})`);
+                     }
+                     if (isPlay4uAudio && normPref) hls.__svPlay4uAudioToken = normPref;
+                 } catch (e) {
                     console.warn('[audio-switch] Failed to switch track:', e);
                 }
             }
@@ -7608,11 +7776,20 @@ if (parsedProvider.includes('hdstream')) {
                   }
             });
 
-            hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
-                console.log('AUDIO_TRACKS_UPDATED');
-                svApplyPreferredAudioToHls(hls);
-                updateAudioTracks();
-            });
+             hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+                 console.log('AUDIO_TRACKS_UPDATED');
+                 svApplyPreferredAudioToHls(hls);
+                 // Play4u can publish its audio rendition after the first
+                 // manifest event. Re-apply once after the playlist settles so
+                 // a fresh navigation does not start silently while refreshes
+                 // appear to work.
+                 if (String(currentStreamProvider || '').toLowerCase() === 'play4u') {
+                     [250, 1000].forEach((delay) => setTimeout(() => {
+                         if (hls === hlsInst) svApplyPreferredAudioToHls(hls);
+                     }, delay));
+                 }
+                 updateAudioTracks();
+             });
 
             hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, () => {
                 const tracks = hls.audioTracks || [];
@@ -7991,12 +8168,12 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                             const startupRecoveryTarget = !initialSeekDone
                                 ? Math.max(recoveryTime, Number(startTime || 0))
                                 : recoveryTime;
-                            const recoveryTarget = Math.max(0, startupRecoveryTarget - 0.25);
-                            const playbackAlreadyStarted =
-                                isPlay4uBufferError &&
+                             const recoveryTarget = Math.max(0, startupRecoveryTarget - 0.25);
+                             const playbackAlreadyStarted =
+                                 isPlay4uBufferError &&
                                 Number(video?.currentTime || 0) > Number(startTime || 0) + 1 &&
-                                Number(video?.readyState || 0) >= 3;
-                            if (playbackAlreadyStarted) {
+                                 Number(video?.readyState || 0) >= 3;
+                             if (playbackAlreadyStarted) {
                                 // Once Play4u has produced a usable frame, a
                                 // later append error should not tear down and
                                 // recreate MediaSource. Keep the current
@@ -8005,35 +8182,55 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                                 try {
                                     hls.startLoad(Math.max(0, recoveryTime - 0.25));
                                 } catch (_) { }
-                                console.warn('[hls] Play4u append error after playback started; keeping current MediaSource');
-                                return;
-                            }
-                            // recoverMediaError() owns the MediaSource teardown/
+                                 console.warn('[hls] Play4u append error after playback started; keeping current MediaSource');
+                                 return;
+                             }
+                             if (isPlay4uBufferError) {
+                                 // Play4u's signed CDN can briefly report an
+                                 // append error while the first rendition is
+                                 // being replaced. recoverMediaError() tears
+                                 // down the MediaSource asynchronously; calling
+                                 // it here races hls.js' loader and produces
+                                 // "reading onError of null". Keep the current
+                                 // MediaSource and retry the reduced rendition.
+                                 const recoveryInstance = hls;
+                                 setTimeout(() => {
+                                     if (hlsInst !== recoveryInstance) return;
+                                     try {
+                                         recoveryInstance.startLoad(recoveryTarget);
+                                     } catch (_) { }
+                                 }, 250);
+                                 console.warn('[hls] Play4u append error during startup; retrying without MediaSource teardown');
+                                 return;
+                             }
+                             // recoverMediaError() owns the MediaSource teardown/
                             // reattach sequence. Calling stopLoad() first can
                             // leave hls.js's xhr loader null and throw
                             // `onError` during the same recovery tick.
-                            hls.recoverMediaError();
-                            hls.startLoad(recoveryTarget);
-                            console.warn(`[hls] bufferAppendError: retrying level ${recoveryLevel}`);
-                             if (isPlay4uBufferError) {
-                                 const recoveryInstance = hls;
-                                 setTimeout(() => {
-                                     if (hlsInst !== recoveryInstance || manualQualityHeight > 0 ||
-                                         play4uManualQualityLevel >= 0 || !hls.levels?.length) return;
-                                     try {
-                                         const highest = hls.levels.reduce((best, level, index) =>
-                                             /\b(?:hev1|hvc1|vp9|av01)\b/i.test(String(level?.codecSet || level?.codecs || ''))
-                                                 ? best : index, -1);
-                                         if (highest >= 0) {
-                                             play4uRecoveryQualityActive = false;
-                                             hls.autoLevelCapping = highest;
-                                             hls.loadLevel = highest;
-                                             hls.nextLevel = highest;
-                                             hls.startLoad(Math.max(0, Number(video?.currentTime || 0)));
-                                         }
-                                     } catch (_) { }
-                                 }, 5000);
-                             }
+                             hls.recoverMediaError();
+                             // recoverMediaError() rebuilds MediaSource
+                             // asynchronously. Starting the loader in the same
+                             // tick races hls.js' detached error handler and
+                             // produces "reading onError of null".
+                             const recoveryInstance = hls;
+                             setTimeout(() => {
+                                 if (hlsInst !== recoveryInstance) return;
+                                 try {
+                                     recoveryInstance.startLoad(recoveryTarget);
+                                 } catch (_) { }
+                             }, 250);
+                             console.warn(`[hls] bufferAppendError: retrying level ${recoveryLevel}`);
+                              if (isPlay4uBufferError) {
+                                  setTimeout(() => {
+                                      if (hlsInst !== recoveryInstance || manualQualityHeight > 0 ||
+                                          play4uManualQualityLevel >= 0 || !hls.levels?.length) return;
+                                      try {
+                                          play4uRecoveryQualityActive = false;
+                                          enforcePlay4uAutoQuality(hls);
+                                          hls.startLoad(Math.max(0, Number(video?.currentTime || 0)));
+                                      } catch (_) { }
+                                  }, 5000);
+                              }
                         } catch (_) { }
                     }
                     if (consecutiveBufferErrors >= 4 && typeof onErrorFallback === 'function') {
@@ -8061,11 +8258,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                                      try {
                                          if (String(currentStreamProvider || '').toLowerCase() === 'play4u' &&
                                              manualQualityHeight <= 0 && play4uManualQualityLevel < 0) {
-                                              play4uRecoveryQualityActive = false;
-                                              const highest = hls.levels.length - 1;
-                                             hls.autoLevelCapping = highest;
-                                             hls.loadLevel = highest;
-                                             hls.nextLevel = highest;
+                                               play4uRecoveryQualityActive = false;
+                                              enforcePlay4uAutoQuality(hls);
                                          } else {
                                              hls.autoLevelCapping = -1;
                                              hls.nextLevel = -1;
@@ -8514,11 +8708,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                                          try {
                                               if (String(currentStreamProvider || '').toLowerCase() === 'play4u' &&
                                                   manualQualityHeight <= 0 && play4uManualQualityLevel < 0) {
-                                                  play4uRecoveryQualityActive = false;
-                                                  const highest = hls.levels.length - 1;
-                                                 hls.autoLevelCapping = highest;
-                                                 hls.loadLevel = highest;
-                                                 hls.nextLevel = highest;
+                                                   play4uRecoveryQualityActive = false;
+                                                  enforcePlay4uAutoQuality(hls);
                                              } else {
                                                  hls.autoLevelCapping = -1;
                                                  hls.nextLevel = -1;
@@ -8538,11 +8729,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                                          try {
                                               if (String(currentStreamProvider || '').toLowerCase() === 'play4u' &&
                                                   manualQualityHeight <= 0 && play4uManualQualityLevel < 0) {
-                                                  play4uRecoveryQualityActive = false;
-                                                  const highest = hls.levels.length - 1;
-                                                 hls.autoLevelCapping = highest;
-                                                 hls.loadLevel = highest;
-                                                 hls.nextLevel = highest;
+                                                   play4uRecoveryQualityActive = false;
+                                                  enforcePlay4uAutoQuality(hls);
                                              } else {
                                                  hls.autoLevelCapping = -1;
                                                  hls.nextLevel = -1;
@@ -10917,7 +11105,14 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                             // unusable. This matters for shows such as You,
                             // where Play4u exposes a season marker plus the
                             // actual episodes from a later season.
-                            if (!exactEpisode) {
+                             if (!exactEpisode) {
+                                 const sameSeasonEpisodes = playableEpisodes.map(parsePlay4uEpisode)
+                                     .filter(entry => entry.season === wantedSeason && entry.episode > 0);
+                                 const latestEpisode = Math.max(0, ...sameSeasonEpisodes.map(entry => entry.episode));
+                                 if (latestEpisode > 0 && wantedEpisode > latestEpisode) {
+                                     showUnreleasedEpisodeDialog(wantedSeason, wantedEpisode, latestEpisode);
+                                     throw new Error('This episode is not released yet on Play4u.');
+                                 }
                                 const fallbackEpisode = playableEpisodes
                                     .map((episode) => ({ episode, parsed: parsePlay4uEpisode(episode) }))
                                     .filter(({ parsed }) => parsed.season > wantedSeason || (parsed.season === wantedSeason && parsed.episode > wantedEpisode))
@@ -11702,11 +11897,11 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                     if (response.ok) {
                         const text = await response.text();
                         if (/^\s*WEBVTT\b/i.test(text)) {
-                            const blob = new Blob([text], { type: 'text/vtt' });
-                            const blobUrl = URL.createObjectURL(blob);
-                            if (!window._activeSubtitleBlobs) window._activeSubtitleBlobs = [];
-                            window._activeSubtitleBlobs.push(blobUrl);
-                            return blobUrl;
+                            // A data URL has no revocable blob lifecycle. The
+                            // player can replace Play4u tracks during HLS
+                            // startup/seek; blob URLs from the old track then
+                            // surface as ERR_FILE_NOT_FOUND in Chromium.
+                            return `data:text/vtt;charset=utf-8,${encodeURIComponent(text)}`;
                         }
                     }
                 } catch (_) { /* use the CORS URL as a final fallback */ }
@@ -12003,16 +12198,40 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
         }
 
         async function applyExternalSubtitlesToVideo(videoEl) {
-            if (!videoEl) return;
-            const applyVersion = ++subtitleApplyVersion;
-            videoEl.querySelectorAll('track[data-ext-sub="1"]').forEach((track) => track.remove());
+             if (!videoEl) return;
+             const activeTracks = getActiveExternalSubtitleTracks();
+             const subtitleSignature = activeTracks
+                 .map((track) => [
+                     track?.src || track?.url || '',
+                     track?.srclang || track?.lang || '',
+                     track?.provider || '',
+                 ].join('|'))
+                 .join('||');
+             const attachedTracks = videoEl.querySelectorAll('track[data-ext-sub="1"]');
+             if (
+                 videoEl.__svExternalSubtitleSignature === subtitleSignature &&
+                 attachedTracks.length > 0
+             ) {
+                 return;
+             }
+             // Several Play4u lifecycle events can request caption attachment
+             // at the same time. Do not remove the first set while its blob
+             // URLs are still loading.
+             if (videoEl.__svExternalSubtitleApplying) return;
+             videoEl.__svExternalSubtitleApplying = true;
+             const releaseSubtitleApply = () => {
+                 videoEl.__svExternalSubtitleApplying = false;
+             };
+             const applyVersion = ++subtitleApplyVersion;
+             videoEl.querySelectorAll('track[data-ext-sub="1"]').forEach((track) => track.remove());
 
-            const activeTracks = getActiveExternalSubtitleTracks();
-            if (!activeTracks.length) {
-                videoEl.querySelectorAll('track[data-ext-sub="1"]').forEach((t) => t.remove());
-                updateCaptionsButtonVisibility();
-                buildCaptionsMenu();
-                return;
+             if (!activeTracks.length) {
+                 videoEl.querySelectorAll('track[data-ext-sub="1"]').forEach((t) => t.remove());
+                 videoEl.__svExternalSubtitleSignature = '';
+                 releaseSubtitleApply();
+                 updateCaptionsButtonVisibility();
+                 buildCaptionsMenu();
+                 return;
             }
 
 
@@ -12021,14 +12240,18 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                     ...sub,
                     resolvedSrc: await resolveSubtitleTrackSrc(sub),
                 })),
-            );
-            if (applyVersion !== subtitleApplyVersion) return;
+             );
+             if (applyVersion !== subtitleApplyVersion) {
+                 releaseSubtitleApply();
+                 return;
+             }
 
-            const resolved = prepared.filter((sub) => !!sub.resolvedSrc);
-            if (!resolved.length) {
-                updateCaptionsButtonVisibility();
-                buildCaptionsMenu();
-                return;
+             const resolved = prepared.filter((sub) => !!sub.resolvedSrc);
+             if (!resolved.length) {
+                 releaseSubtitleApply();
+                 updateCaptionsButtonVisibility();
+                 buildCaptionsMenu();
+                 return;
             }
 
             // Replace old external tracks only when we have a ready replacement set.
@@ -12086,9 +12309,11 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 track.addEventListener('error', (e) => {
                     console.warn('[sub] track load error:', track.label, e);
                 });
-                videoEl.appendChild(track);
-            });
-            console.log(`Subtitles prepared=${prepared.length}, attached=${videoEl.querySelectorAll('track[data-ext-sub="1"]').length}`);
+                 videoEl.appendChild(track);
+             });
+             videoEl.__svExternalSubtitleSignature = subtitleSignature;
+             releaseSubtitleApply();
+             console.log(`Subtitles prepared=${prepared.length}, attached=${videoEl.querySelectorAll('track[data-ext-sub="1"]').length}`);
 
             setTimeout(() => {
                 bindSubtitleCueListeners();
@@ -17967,6 +18192,12 @@ video.addEventListener('canplay', (event) => {
                     const isActive = trackIndex === currentHlsTrack;
                     addItem(label, isActive, () => {
                         if (hlsInst) {
+                            if (activeProviderName === 'archive.org') {
+                                hlsInst.audioTrack = trackIndex;
+                                rememberAudioPreference(track);
+                                updateAudioTracks();
+                                return;
+                            }
                             const resumeAt = Math.max(
                                 0,
                                 Number(video?.currentTime || 0),
@@ -19748,13 +19979,12 @@ video.addEventListener('canplay', (event) => {
                 const providerNeedsMetaInfo = false;
                 const buildInfoUrls = (type) => MEDIA_NAMESPACE === 'anilist'
                     ? [`${API_BASE.replace('/meta/tmdb', '/meta/anilist')}/data/${encodeURIComponent(TMDB_ID)}`]
-                    : (FORCED_PROVIDER && !isAnimeOnlyProvider && !providerNeedsMetaInfo)
-                    ? [
-                        `${API_BASE.replace('/meta/tmdb', '/movies/' + FORCED_PROVIDER)}/info?id=${encodeURIComponent(TMDB_ID)}&type=${encodeURIComponent(type)}`,
-                    ]
                     : [
                         `${API_BASE}/info/${TMDB_ID}?type=${type}`,
                         `${API_BASE}/info?id=${encodeURIComponent(TMDB_ID)}&type=${encodeURIComponent(type)}`,
+                        ...(FORCED_PROVIDER && !isAnimeOnlyProvider && !providerNeedsMetaInfo
+                            ? [`${API_BASE.replace('/meta/tmdb', '/movies/' + FORCED_PROVIDER)}/info?id=${encodeURIComponent(TMDB_ID)}&type=${encodeURIComponent(type)}`]
+                            : []),
                     ];
                 const infoUrls = buildInfoUrls(effectiveMediaType);
                 let animeInfo = null;
@@ -19853,8 +20083,8 @@ video.addEventListener('canplay', (event) => {
                         const fallbackPayload = fallbackInfo?.data || fallbackInfo;
                         if (fallbackPayload && typeof fallbackPayload === 'object') {
                             info = {
-                                ...(fallbackPayload || {}),
                                 ...(info || {}),
+                                ...(fallbackPayload || {}),
                                 title: String((info && (info.title || info.name)) || fallbackPayload.title || fallbackPayload.name || 'Unknown Title'),
                                 name: String((info && (info.name || info.title)) || fallbackPayload.name || fallbackPayload.title || 'Unknown Title'),
                                 seasons: Array.isArray(info?.seasons) && info.seasons.length ? info.seasons : (Array.isArray(fallbackPayload.seasons) ? fallbackPayload.seasons : []),
@@ -19925,15 +20155,29 @@ video.addEventListener('canplay', (event) => {
                 const title = getDisplayMediaTitle(info.title || info.name);
                 document.title = `Watching: ${title} | StreamVerse`;
                 document.getElementById('media-title').textContent = title;
-                currentCoverUrl = resolveMediaPosterUrl(info, currentCoverUrl || '');
+                // The provider metadata can omit artwork even when the card
+                // already supplied the canonical TMDB poster in the URL.
+                currentCoverUrl = resolveMediaPosterUrl(info, URL_IMAGE || currentCoverUrl || '');
                 const headerPoster = document.getElementById('header-poster');
                 if (headerPoster && currentCoverUrl) {
-                    headerPoster.src = currentCoverUrl;
                     headerPoster.alt = `${title} poster`;
+                    const posterCandidates = [
+                        currentCoverUrl, info.poster_path, info.posterPath,
+                        info.tmdbPoster, info.tmdbPosterUrl, info.poster,
+                        info.posterUrl, info.image, info.img, info.thumbnail,
+                        URL_IMAGE,
+                    ].map((value) => buildTmdbImageUrl(value, 'w500')).filter(Boolean);
+                    const uniquePosters = [...new Set(posterCandidates)];
+                    let posterIndex = 0;
                     headerPoster.onerror = () => {
-                        headerPoster.removeAttribute('src');
-                        playerHeader?.classList.remove('has-poster');
+                        if (posterIndex < uniquePosters.length) {
+                            headerPoster.src = uniquePosters[posterIndex++];
+                        } else {
+                            headerPoster.removeAttribute('src');
+                            playerHeader?.classList.remove('has-poster');
+                        }
                     };
+                    headerPoster.src = uniquePosters[posterIndex++] || currentCoverUrl;
                     playerHeader?.classList.add('has-poster');
                 }
                 if (currentCoverUrl) {
@@ -22282,10 +22526,26 @@ video.addEventListener('canplay', (event) => {
                 const key = `${TMDB_ID}:s${seasonNo}`;
                 if (tmdbSeasonEpisodeDetailCache.has(key) || tmdbSeasonEpisodeDetailPromises.has(key)) return;
                 setTimeout(() => {
-                    hydrateTmdbSeasonEpisodeDetails(seasonNo).then((changed) => {
-                        if (!changed) return;
-                        const previousScrollTop = getEpisodePanelScrollTop();
-                        buildEpPanel();
+                        hydrateTmdbSeasonEpisodeDetails(seasonNo).then((changed) => {
+                            if (!changed) return;
+                            // Hydration replaces the panel DOM. Preserve the
+                            // season the user is currently viewing so the
+                            // delayed metadata refresh cannot jump back to
+                            // Season 1 or temporarily disable the list.
+                            const activeTab = epPanel.querySelector('.ep-season-tabs button.active');
+                            const activeTabIndex = Number(activeTab?.dataset.seasonIndex);
+                            const activeTabSeason = getEpisodeMenuSeasons()?.[activeTabIndex];
+                            const activeTabSeasonNo = Number(
+                                activeTabSeason?.seasonNo ??
+                                activeTabSeason?.season ??
+                                activeTabSeason?.number ??
+                                0,
+                            );
+                            if (activeTabSeasonNo >= 0) {
+                                epPanel.dataset.menuSeasonNo = String(activeTabSeasonNo);
+                            }
+                            const previousScrollTop = getEpisodePanelScrollTop();
+                            buildEpPanel();
                         setEpisodePanelScrollTop(previousScrollTop);
                         updateEpUI(curSeason, curEpisode, { scroll: false });
                         updateCurrentEpisodeHeaderText();
@@ -22602,6 +22862,18 @@ video.addEventListener('canplay', (event) => {
             seasonTabs.addEventListener('scroll', updateTabArrows, { passive: true });
             seasonTabsWrap.append(leftArrow, seasonTabs, rightArrow);
             const episodeOrderStorageKey = `sv_player_episode_order:${String(TMDB_ID || MEDIA_ID || '').trim()}`;
+            const episodeRangeStorageKey = `sv_player_episode_range:${String(TMDB_ID || MEDIA_ID || '').trim()}`;
+            const episodeRangeStarts = new Map();
+            try {
+                const savedRanges = JSON.parse(localStorage.getItem(episodeRangeStorageKey) || '{}');
+                Object.entries(savedRanges).forEach(([key, value]) => episodeRangeStarts.set(key, Number(value)));
+            } catch (_) {}
+            const saveEpisodeRange = (seasonIndex, rangeStart) => {
+                episodeRangeStarts.set(String(seasonIndex), Number(rangeStart));
+                try {
+                    localStorage.setItem(episodeRangeStorageKey, JSON.stringify(Object.fromEntries(episodeRangeStarts)));
+                } catch (_) {}
+            };
             let descendingEpisodeOrder = false;
             try {
                 descendingEpisodeOrder = localStorage.getItem(episodeOrderStorageKey) === 'descending';
@@ -22776,7 +23048,7 @@ video.addEventListener('canplay', (event) => {
                         ep?.backdrop_path ||
                         ''
                     ).trim();
-                    let epThumb = shouldPreferProviderEpisodeMeta && providerThumbRaw
+                    let epThumb = shouldPreferProviderEpisodeMeta && providerThumbRaw && !tmdbEpisode
                         ? (buildTmdbImageUrl(providerThumbRaw, 'w342') || providerThumbRaw)
                         : getEpisodeThumbnailUrl(ep, tmdbEpisode);
                     const isBonusMenuEpisode = Number(s?.seasonNo || 0) <= 0 || /bonus/i.test(String(s?.name || ''));
@@ -22854,6 +23126,25 @@ item.innerHTML = `
                     `;
 
                     item.dataset.si = mapped.seasonIndex;
+                    // TMDB includes scheduled episodes beyond the provider's
+                    // published catalog. Only label these when we have actual
+                    // Play4u episode URLs for this season.
+                    const publishedEpisodeNumbers = [];
+                    for (const cached of providerEpisodeIdCache.values()) {
+                        const catalog = cached?.info;
+                        if (String(catalog?.tmdbId || catalog?.tmdb_id || '') !== String(TMDB_ID)) continue;
+                        for (const entry of catalog?.episodes || []) {
+                            const address = String(entry?.url || entry?.id || entry?.episodeId || '');
+                            const match = address.match(/play4u\.[^/]+\/series\/[^/]+\/s-0*(\d+)\/ep-0*(\d+)/i);
+                            if (match && Number(match[1]) === Number(s?.seasonNo || si + 1)) {
+                                publishedEpisodeNumbers.push(Number(match[2]));
+                            }
+                        }
+                    }
+                    if (publishedEpisodeNumbers.length && epNo > Math.max(...publishedEpisodeNumbers)) {
+                        item.querySelector('.ep-mark-seen-btn')?.remove();
+                        item.dataset.unreleased = 'true';
+                    }
                     item.dataset.ei = mapped.episodeIndex;
                     item.dataset.menuOrder = String(menuOrder++);
                     item.dataset.menuSeasonIndex = String(si);
@@ -22877,6 +23168,10 @@ item.innerHTML = `
                         toggleEpisodeSeenForKeys(progressKeys, item);
                     });
                     item.onclick = async () => {
+                        if (item.dataset.unreleased === 'true') {
+                            showUnreleasedEpisodeDialog(Number(s?.seasonNo || si + 1), epNo, Math.max(...publishedEpisodeNumbers));
+                            return;
+                        }
                         const menuProvider = String(
                             getActiveEpisodeMenuProvider() ||
                             activeMenuProvider ||
@@ -22970,7 +23265,21 @@ item.innerHTML = `
                 });
                 seasonItems.sort((a, b) => Number(a.dataset.episodeNumber || 0) - Number(b.dataset.episodeNumber || 0));
                 if (descendingEpisodeOrder) seasonItems.reverse();
-                seasonItems.forEach((node) => scrollRoot.appendChild(node));
+                scrollRoot.querySelectorAll('.ep-release-heading').forEach((node) => node.remove());
+                // Keep upcoming episodes together beneath the released list,
+                // including when the episode order is descending.
+                const released = seasonItems.filter((node) => node.dataset.unreleased !== 'true');
+                const upcoming = seasonItems.filter((node) => node.dataset.unreleased === 'true');
+                released.forEach((node) => scrollRoot.appendChild(node));
+                if (upcoming.length) {
+                    const heading = document.createElement('div');
+                    heading.className = 'ep-season ep-release-heading';
+                    heading.style.cssText = 'color:#fde047 !important;border-color:rgba(250,204,21,.45) !important;border-left-color:#facc15 !important;background:rgba(250,204,21,.18) !important';
+                    heading.dataset.seasonIndex = String(seasonIndex);
+                    heading.textContent = 'Not released yet';
+                    scrollRoot.appendChild(heading);
+                    upcoming.forEach((node) => scrollRoot.appendChild(node));
+                }
                 episodeTabsWrap.querySelectorAll('button').forEach((button) => button.classList.toggle('active', Number(button.dataset.rangeStart) === rangeStart));
             };
             const rebuildEpisodeRangeTabs = (seasonIndex) => {
@@ -22992,12 +23301,23 @@ item.innerHTML = `
                     if (rangeCount === 1) button.classList.add('all-episodes-tab');
                     button.dataset.rangeStart = String(start);
                     button.textContent = rangeCount === 1 ? 'All Episodes' : `${start}-${end}`;
-                    button.onclick = () => applyEpisodeRangeFilter(seasonIndex, start);
+                     button.onclick = () => {
+                         saveEpisodeRange(seasonIndex, start);
+                         applyEpisodeRangeFilter(seasonIndex, start);
+                     };
                     episodeTabsWrap.appendChild(button);
                 }
-                applyEpisodeRangeFilter(seasonIndex, 1);
+                 applyEpisodeRangeFilter(seasonIndex, episodeRangeStarts.get(String(seasonIndex)) || 1);
             };
-            const applySeasonFilter = (seasonIndex) => {
+            const applySeasonFilter = (seasonIndex, options = {}) => {
+                const appliedSeason = menuSeasons[seasonIndex];
+                const appliedSeasonNo = Number(
+                    appliedSeason?.seasonNo ??
+                    appliedSeason?.season ??
+                    appliedSeason?.number ??
+                    seasonIndex + 1,
+                );
+                epPanel.dataset.menuSeasonNo = String(appliedSeasonNo);
                 renderMenuSeason(seasonIndex);
                 const canAnimatePanel = epPanel && !IS_MOBILE_CLIENT && window.matchMedia('(min-width: 721px) and (pointer: fine)').matches;
                 const previousHeight = canAnimatePanel ? epPanel.getBoundingClientRect().height : 0;
@@ -23021,6 +23341,10 @@ item.innerHTML = `
                         selectedTab.offsetLeft - (seasonTabs.clientWidth - selectedTab.offsetWidth) / 2,
                     ));
                     const startScroll = seasonTabs.scrollLeft;
+                    if (options.initial) {
+                        seasonTabs.scrollLeft = targetScroll;
+                        return;
+                    }
                     const distance = targetScroll - startScroll;
                     const startedAt = performance.now();
                     const animateSeasonTab = (now) => {
@@ -23096,10 +23420,20 @@ item.innerHTML = `
                 }
             }
             if (rememberedSeason < 0) rememberedSeason = Math.max(0, Math.min(menuSeasons.length - 1, Number(curSeason || 0)));
+            const preservedSeasonNo = Number(epPanel.dataset.menuSeasonNo);
+            if (Number.isFinite(preservedSeasonNo)) {
+                const preservedIndex = menuSeasons.findIndex((season) =>
+                    Number(season?.seasonNo ?? season?.season ?? season?.number ?? 0) === preservedSeasonNo,
+                );
+                if (preservedIndex >= 0) rememberedSeason = preservedIndex;
+            }
             seasonTabs.querySelectorAll('button').forEach((button) => button.addEventListener('click', () => {
                 try { sessionStorage.setItem('streamverse:selected-season-index', button.dataset.seasonIndex); } catch (_) {}
             }));
-            applySeasonFilter(rememberedSeason);
+            // On a freshly opened panel, select the resolved Play4u season
+            // immediately. The animated tab centering is useful for manual
+            // navigation, but makes a fallback season look briefly wrong.
+            applySeasonFilter(rememberedSeason, { initial: true });
             const rememberedEpisodeNo = Math.max(1, Number(URL_EPISODE || 0) || Number(URL_ABSOLUTE_EPISODE || 0) || 1);
             const rememberedRangeStart = Math.floor((rememberedEpisodeNo - 1) / 50) * 50 + 1;
             applyEpisodeRangeFilter(rememberedSeason, rememberedRangeStart);
@@ -24133,6 +24467,35 @@ item.innerHTML = `
                         lang: 'en',
                         srclang: 'en',
                     }],
+                },
+                '39523': {
+                    source: {
+                        label: 'Paiyaa (2010) (Archive MKV)',
+                        url: 'https://archive.org/download/39523-paiyaa/39523-paiyaa.mkv',
+                        isM3U8: false,
+                        isMP4: true,
+                        isEmbed: false,
+                        referer: null,
+                        isDub: true,
+                        provider: 'archive.org',
+                    },
+                    subtitles: [{
+                        label: 'English (Archive)',
+                        srclang: 'en',
+                        src: 'https://archive.org/download/39523-paiyaa/39523-paiyaa-eng.srt',
+                        provider: 'archive.org',
+                    }],
+                },
+                '452447': {
+                    source: {
+                        label: 'Spyder (2017) (Archive HLS · Hindi/Telugu)',
+                        url: 'https://archive.org/download/452447/master.m3u8?v=subtitle-fix-2',
+                        isM3U8: true,
+                        isMP4: false,
+                        isEmbed: false,
+                        referer: null,
+                        provider: 'archive.org',
+                    },
                 },
                 '262838': {
                     title: "India's Got Latent",
@@ -25300,6 +25663,25 @@ item.innerHTML = `
                         }
                         if (!provEpisodeId && !isFlixhqProvider && !isVegamoviesProvider && provider !== 'hdstream4u') {
                              const resolved = await resolveMovieProviderEpisodeIdBySearch(provider, effectiveMediaType, currentMediaInfo?.title || currentMediaInfo?.name || '', selectedSeasonNo, selectedEpisodeNo);
+                             if (provider === 'play4u' && effectiveMediaType === 'tv' &&
+                                 resolved?.resolvedSeasonNo > 0 && resolved?.resolvedEpisodeNo > 0 &&
+                                 (resolved.resolvedSeasonNo !== selectedSeasonNo || resolved.resolvedEpisodeNo !== selectedEpisodeNo)) {
+                                 // Restart with the actual catalog identity before loading
+                                 // media or recording progress for the unavailable episode.
+                                 const target = new URL(location.href);
+                                 const season = resolved.resolvedSeasonNo;
+                                 const episode = resolved.resolvedEpisodeNo;
+                                 target.searchParams.set('season', String(season));
+                                 target.searchParams.set('episode', String(episode));
+                                 target.searchParams.set('seasonTitle', `Season ${season}`);
+                                 target.searchParams.set('episodeId', `${TMDB_ID}-s${season}e${episode}`);
+                                 target.searchParams.set('provider', 'play4u');
+                                 target.searchParams.set('resume', '0');
+                                 target.searchParams.set('t', '0');
+                                 ['seasonIndex', 'seasonPart', 'seasonKey', 'absoluteEpisode'].forEach(key => target.searchParams.delete(key));
+                                 location.replace(target.toString());
+                                 return;
+                             }
                              if (resolved?.resolvedSeasonNo > 0) selectedSeasonNo = resolved.resolvedSeasonNo;
                              if (resolved?.resolvedEpisodeNo > 0) selectedEpisodeNo = resolved.resolvedEpisodeNo;
                              provEpisodeId = resolved?.episodeId;
@@ -25642,8 +26024,7 @@ console.log(`[${provider}] watch request completed`, {
                             low.includes('getm3u8') ||
                             low.includes('.mp4') ||
                             low.includes('.mpd');
-                        const isAllowedFlixhqEmbed = false;
-                         if (!isAllowedFlixhqEmbed && (src?.isEmbed || src?.isIframe || low.includes('/embed') || low.includes('/iframe') || !isDirectPlayable)) {
+                        if (src?.isEmbed || src?.isIframe || low.includes('/embed') || low.includes('/iframe') || !isDirectPlayable) {
                             return false;
                         }
                         if (provider === 'vegamovies') {
@@ -26507,6 +26888,7 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
             if (Number.isInteger(srcIdx) && srcIdx >= 0) currentIdx = srcIdx;
             setTimeout(() => updateAudioTracks(), 0);
             const selectedSource = allSources?.[srcIdx] || {};
+            video?.querySelectorAll('track[data-archive-subtitle-fallback]').forEach(track => track.remove());
             const sourceProvider = String(selectedSource?.provider || '').toLowerCase();
             applySourceSkipSegments(selectedSource);
             if (sourceProvider === 'animesalt' && isEmbed) {
@@ -27386,8 +27768,12 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                 cancelHlsStartupWatchdog = clearHlsStartupWatchdog;
 
                 hlsInst = svCreateHlsInstance(effectiveStartTime, false, currentStreamProvider);
+                // Plyr clones the original video during setup. Initialize it before
+                // attaching the single-use MediaSource URL for this single-quality stream.
+                const isSpyderArchive = sourceProvider === 'archive.org' && String(TMDB_ID) === '452447';
+                if (isSpyderArchive) initPlyr();
                 svAttachHlsListeners(hlsInst, effectiveStartTime, () => {
-                    initPlyr();
+                    if (!isSpyderArchive) initPlyr();
                     if (useWarmStartResume && resumeTargetTime > 0) {
                         setTimeout(() => {
                             if (!video || !isFinite(video.duration)) return;
@@ -27440,9 +27826,33 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                 }
                 }, recoverSameSourceWithDirectFallback, false);
 
-                hlsInst.loadSource(streamUrl);
-                hlsInst.attachMedia(video);
-                video.preload = 'auto';
+                 hlsInst.loadSource(streamUrl);
+                 hlsInst.attachMedia(video);
+                 video.preload = 'auto';
+                 // Archive's subtitle rendition is a single VTT file.  Some
+                 // Archive/HLS combinations expose the subtitle playlist in
+                 // the menu but hls.js cannot populate its TextTrack.  Attach
+                 // the VTT directly as the single selectable English track.
+                 if (isSpyderArchive) {
+                     try {
+                         const archiveSubtitleUrl = `${API_BASE.replace('/meta/tmdb', '/utils')}/proxy?url=` +
+                             encodeURIComponent('https://archive.org/download/452447/subtitles.vtt');
+                         const archiveTrack = document.createElement('track');
+                         archiveTrack.kind = 'subtitles';
+                         archiveTrack.label = 'English';
+                         archiveTrack.srclang = 'en';
+                         archiveTrack.src = archiveSubtitleUrl;
+                         archiveTrack.dataset.archiveSubtitleFallback = '1';
+                         archiveTrack.addEventListener('load', () => {
+                             const idx = Array.from(video.textTracks || []).findIndex(t => t === archiveTrack.track);
+                             if (idx >= 0) {
+                                 selectSubtitleTrack(idx);
+                                 bindSubtitleCueListeners();
+                             }
+                         });
+                         video.appendChild(archiveTrack);
+                     } catch (_) { }
+                 }
 
                 const previewVideo = document.getElementById('previewVideo');
                 const currentSourceProvider = String(allSources?.[srcIdx]?.provider || '').toLowerCase();
@@ -28396,6 +28806,10 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
 
     #ep-panel .ep-episode-tabs-wrap {
         width: 100%;
+        position: sticky;
+        top: 48px;
+        z-index: 9;
+        background: rgba(18, 18, 22, .96) !important;
         box-sizing: border-box;
         overflow: visible !important;
         justify-content: flex-start;

@@ -43,7 +43,7 @@
         <div class="container container-header">
             <div class="logo">
                 <a href="/">
-                    <span class="logo-accent">Stream</span>Verse
+                    Stream<span class="logo-accent">Verse</span>
                 </a>
             </div>
             <nav class="desktop-nav">
@@ -114,20 +114,26 @@
 
     <div class="updates-modal" id="updates-modal" aria-hidden="true">
         <div class="updates-modal-card" role="dialog" aria-modal="true" aria-labelledby="updates-title">
+            <div class="updates-ticket-top"><span>STREAM<span class="updates-brand-accent">VERSE</span> / RELEASES</span></div>
             <button type="button" class="updates-modal-close" id="updates-modal-close" aria-label="Close updates"><i class="fa-solid fa-xmark"></i></button>
-            <span class="updates-kicker"><i class="fa-solid fa-sparkles"></i> LATEST UPDATE</span>
+            <span class="updates-kicker"><i class="fa-solid fa-sparkles"></i> STREAMVERSE / RELEASES</span>
             <h2 id="updates-title">StreamVerse Patch Notes</h2>
-            <div class="updates-meta"><span>v1.8.2</span><time datetime="2026-12-07">December 7, 2026</time></div>
+            <div class="updates-meta"><span class="updates-version">v1.9.1</span><time datetime="2026-12-16">December 16, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
+            <div class="updates-status"><span></span> SYSTEM UPDATE <strong>READY</strong></div>
             <ul>
-                <li><i class="fa-solid fa-play"></i><span>Smoother playback with fewer pauses.</span></li>
-                <li><i class="fa-solid fa-clock-rotate-left"></i><span>Your episode and watch progress are remembered better.</span></li>
-                <li><i class="fa-solid fa-mobile-screen-button"></i><span>Cleaner episode controls on phones.</span></li>
-                <li><i class="fa-solid fa-image"></i><span>Better movie and show artwork.</span></li>
-                <li><i class="fa-solid fa-wand-magic-sparkles"></i><span>Faster loading for titles and images.</span></li>
-                <li><i class="fa-solid fa-rotate"></i><span>Quicker switching when a source is unavailable.</span></li>
-                <li><i class="fa-solid fa-film"></i><span>Added more episodes for selected shows.</span></li>
-                <li><i class="fa-solid fa-palette"></i><span>Refined badges and modal controls.</span></li>
+                <li><i class="fa-solid fa-list"></i><span>Episode lists now stay complete while playback details remain reliable.</span></li>
+                <li><i class="fa-solid fa-clock"></i><span>Unreleased episodes clearly show their availability status.</span></li>
+                <li><i class="fa-solid fa-ticket"></i><span>Added a new episode ticket for unavailable episodes and playback issues.</span></li>
+                <li><i class="fa-solid fa-forward"></i><span>Latest-episode actions now open the exact episode.</span></li>
+                <li><i class="fa-solid fa-volume-high"></i><span>Improved first-load Hindi audio selection.</span></li>
+                <li><i class="fa-solid fa-layer-group"></i><span>Episode ranges and selected seasons are remembered more reliably.</span></li>
+                <li><i class="fa-solid fa-image"></i><span>Improved TMDB artwork, posters, and episode metadata.</span></li>
+                <li><i class="fa-solid fa-mobile-screen-button"></i><span>Refined responsive layouts for phones and landscape screens.</span></li>
             </ul>
+            <div class="updates-history" id="updates-history" hidden>
+                <article><strong>v1.8.2</strong><time>December 7, 2026</time><p>Playback stability, progress memory, mobile episode controls, improved artwork, and faster title loading.</p></article>
+                <article><strong>v1.8.1</strong><time>November 28, 2026</time><p>Improved source switching, episode navigation, subtitle handling, and modal performance.</p></article>
+            </div>
         </div>
     </div>
 
@@ -257,7 +263,7 @@
     <footer>
         <div class="container footer-content">
             <div class="footer-logo">
-                <span class="logo-accent">Stream</span>Verse
+                Stream<span class="logo-accent">Verse</span>
             </div>
             <p class="footer-text">StreamVerse does not store any files on our server, we only provide links to the
                 media which is hosted on 3rd party services.</p>
@@ -298,7 +304,8 @@
     <script src="/streamverse-auth.js"></script>
     <script src="/config.js"></script>
     <script src="preferences.js"></script>
-    <script src="script.js?v=3.33"></script>
+    <script src="play4u-quality.js"></script>
+    <script src="script.js?v=3.47"></script>
     
 </body>
 

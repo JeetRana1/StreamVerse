@@ -43,6 +43,37 @@ module.exports = async (req, res) => {
         res.status(200).send(html);
         return;
     }
+    const movieReadable = pathname.match(/^\/watch\/id=([^/]+)\/type=movie\/([^/]+)$/i);
+    if (movieReadable) {
+        const id = decodeURIComponent(movieReadable[1]);
+        const slug = decodeURIComponent(movieReadable[2]).replace(/-/g, ' ');
+        const target = `/player?id=${encodeURIComponent(id)}&type=movie&apiSource=prod`;
+        if (!isCrawler) {
+            res.writeHead(302, { Location: target, 'Cache-Control': 'no-store', Vary: 'User-Agent' });
+            res.end();
+            return;
+        }
+        let image = '';
+        try {
+            const response = await fetch(`https://streamverse-api.duckdns.org/meta/tmdb/info/${encodeURIComponent(id)}?type=movie`);
+            const data = await response.json();
+            const poster = data?.poster_path || data?.posterPath || data?.image;
+            if (poster) image = /^https?:\/\//i.test(poster) ? poster : `https://image.tmdb.org/t/p/w780${poster}`;
+        } catch (_) {}
+        const playerPath = path.join(process.cwd(), 'public', 'player.html');
+        let html = fs.readFileSync(fs.existsSync(playerPath) ? playerPath : path.join(process.cwd(), 'player.html'), 'utf8');
+        const title = `StreamVerse | ${slug.replace(/\b\w/g, (char) => char.toUpperCase())}`;
+        const tags = `<meta property="og:title" content="${escapeHtml(title)}"><meta property="og:description" content="Watch ${escapeHtml(slug)} on StreamVerse."><meta property="og:type" content="video.movie"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapeHtml(title)}">${image ? `<meta property="og:image" content="${image}"><meta name="twitter:image" content="${image}">` : ''}`;
+        html = html.replace(/^\s*<meta\s+(?:property="og:[^"]+"|name="twitter:[^"]+")\s+[^>]*>\s*$/gim, '');
+        html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
+        html = html.replace('</head>', `<base href="/">\n${tags}\n</head>`);
+        html = html.replace('</body>', `<script>location.replace(${JSON.stringify(target)});</script></body>`);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Vary', 'User-Agent');
+        res.status(200).send(html);
+        return;
+    }
     const readable = pathname.match(/^\/watch\/id=([^/]+)\/([^/]+)\/s(\d+)\/e(\d+)$/i);
     if (readable) {
         const id = decodeURIComponent(readable[1]);

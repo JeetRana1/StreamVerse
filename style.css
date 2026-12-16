@@ -3271,8 +3271,33 @@ header.scrolled {
 
 .modal-action-buttons {
     display: flex;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 16px;
     margin-bottom: 2.5rem;
+}
+
+.release-countdown {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 11px 18px;
+    color: #ffd166;
+    background: rgba(255, 209, 102, 0.1);
+    border: 1px solid rgba(255, 209, 102, 0.45);
+    border-radius: 14px;
+    font-size: 0.92rem;
+    font-weight: 700;
+}
+
+.release-countdown i {
+    color: #ffd166;
+}
+
+.release-countdown-value {
+    color: #fff;
+    font-variant-numeric: tabular-nums;
 }
 
 .btn-watch-now {
@@ -3939,6 +3964,7 @@ header.scrolled {
 
 .modal-episode-current {
     margin-left: auto;
+    pointer-events: none;
     background: rgba(50, 200, 100, 0.20);
     border: 1px solid rgba(50, 200, 100, 0.48);
     color: #91ffb2;
@@ -4165,6 +4191,30 @@ header.scrolled {
     padding-bottom: 5px;
     text-shadow: 0 0 6px rgba(252, 123, 3, 0.28), 0 1px 2px rgba(0, 0, 0, 0.7);
     box-shadow: 0 6px 16px rgba(194, 65, 12, 0.24), 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+.modal-episode-unreleased-label {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    padding: 4px 8px;
+    border: 1px solid rgba(250, 204, 21, .35);
+    border-radius: 999px;
+    background: rgba(250, 204, 21, .12);
+    color: #fde047;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .02em;
+    white-space: nowrap;
+}
+
+.modal-episode-unreleased-label + .modal-episode-seen,
+.modal-episode-unreleased .modal-episode-play {
+    color: #b7a875;
+}
+
+.modal-episode-unreleased {
+    border-color: rgba(250, 204, 21, .22);
 }
 
 .modal-similar-section .similar-badge-meta span {
@@ -6606,6 +6656,161 @@ body.watch-party-home-open {
 
 .updates-modal {
     background: rgb(2 3 6 / var(--streamverse-updates-backdrop-opacity)) !important;
+}
+
+/* Patch notes use the same compact ticket language as playback errors and
+   unreleased episodes. */
+.updates-header-btn {
+    width: 42px !important;
+    height: 42px !important;
+    border: 1px solid #383838 !important;
+    border-radius: 8px !important;
+    background: #171717 !important;
+    color: #facc15 !important;
+    box-shadow: 0 8px 24px #0005;
+}
+.updates-header-btn:hover {
+    border-color: rgba(250, 204, 21, .55) !important;
+    background: #24221b !important;
+    color: #fde047 !important;
+}
+.updates-modal-card {
+    width: min(680px, 100%) !important;
+    padding: 0 !important;
+    border: 1px solid #383838 !important;
+    border-radius: 8px !important;
+    background: #171717 !important;
+    box-shadow: 0 24px 80px #0009 !important;
+    backdrop-filter: none !important;
+}
+.updates-modal-card::before {
+    content: none;
+}
+.updates-ticket-top {
+    display: block;
+    padding: 12px 20px;
+    border-bottom: 1px solid #333;
+    font: 700 10px monospace;
+    letter-spacing: 1px;
+    color: #eee;
+}
+.updates-brand-accent {
+    color: #e50914;
+}
+.updates-modal-close {
+    top: 2px !important;
+    right: 12px !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+.updates-modal-card .updates-kicker { display: none; }
+.updates-modal-card h2 {
+    margin: 0 !important;
+    padding: 26px 24px 8px;
+    font-size: 1.8rem !important;
+    color: #f1eee7 !important;
+}
+.updates-modal-card .updates-meta {
+    margin: 0;
+    padding: 0 24px 22px;
+    color: #aaa;
+}
+.updates-modal-card .updates-version {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border: 1px solid rgba(250,204,21,.45);
+    border-radius: 4px;
+    background: #24221b;
+    color: #fde047;
+    font: 700 12px monospace;
+}
+.updates-modal-card #updates-history-btn {
+    margin-left: auto;
+    padding: 7px 10px;
+    border: 1px solid #444;
+    border-radius: 4px;
+    background: transparent;
+    color: #c9c5ba;
+    font: 11px monospace;
+    cursor: pointer;
+}
+.updates-modal-card #updates-history-btn:hover,
+.updates-modal-card #updates-history-btn.active {
+    border-color: rgba(250,204,21,.55);
+    color: #fde047;
+    background: #24221b;
+}
+.updates-history {
+    padding: 20px 24px 24px;
+    border-top: 1px solid #393427;
+    background: #1d1d1b;
+}
+.updates-history article {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 6px 12px;
+    padding: 13px 0;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.updates-history article:last-child { border-bottom: 0; }
+.updates-history strong { color: #fde047; font: 700 12px monospace; }
+.updates-history time { color: #8d8570; font: 11px monospace; }
+.updates-history p { grid-column: 1 / -1; margin: 0; color: #aaa; font-size: 13px; line-height: 1.45; }
+.updates-modal-card .updates-status {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 24px;
+    border-block: 1px solid #393427;
+    background: #24221b;
+    color: #d9c17c;
+    font: 11px monospace;
+    letter-spacing: 1px;
+}
+.updates-modal-card .updates-status span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #d9c17c;
+}
+.updates-modal-card .updates-status strong {
+    margin-left: auto;
+    color: #8d8570;
+    font-weight: 400;
+}
+.updates-modal-card ul {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: 22px 24px 26px !important;
+    border-block: 1px solid #393427 !important;
+    background: #24221b;
+}
+.updates-modal-card li { color: #d0cec7 !important; }
+.updates-modal-card li i { color: #facc15 !important; }
+.updates-modal-card li {
+    min-height: 58px;
+    align-items: start;
+    padding: 14px 18px 14px 0;
+    border-bottom: 1px solid rgba(255,255,255,.07);
+}
+.updates-modal-card li:nth-child(odd) {
+    border-right: 1px solid rgba(255,255,255,.07);
+    padding-right: 22px;
+}
+.updates-modal-card li:nth-child(even) { padding-left: 22px; }
+@media (max-width: 560px) {
+    .updates-modal-card h2 { padding-inline: 18px; }
+    .updates-modal-card .updates-meta { padding-inline: 18px; }
+    .updates-modal-card ul { padding-inline: 18px !important; grid-template-columns: 1fr; }
+    .updates-modal-card li,
+    .updates-modal-card li:nth-child(odd),
+    .updates-modal-card li:nth-child(even) { padding: 13px 0; border-right: 0; }
+    .updates-modal-card .updates-meta { flex-wrap: wrap; gap: 8px; }
+    .updates-modal-card #updates-history-btn { margin-left: 0; }
+    .updates-history { padding-inline: 18px; }
 }
 
 /* Other popup controls follow the opacity preference. Movie/TV details are

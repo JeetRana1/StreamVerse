@@ -439,11 +439,21 @@ const updatesModal = document.getElementById('updates-modal');
 const updatesModalClose = document.getElementById('updates-modal-close');
 // Keep this in sync with the version shown in the patch-notes modal so each
 // new release opens the update notice once for returning visitors.
-const UPDATES_VERSION = '1.8.2';
+const UPDATES_VERSION = '1.9.1';
 const openUpdates = () => { updatesModal?.classList.add('active'); updatesModal?.setAttribute('aria-hidden', 'false'); };
 const closeUpdates = () => { updatesModal?.classList.remove('active'); updatesModal?.setAttribute('aria-hidden', 'true'); localStorage.setItem('streamverse:updates-seen', UPDATES_VERSION); };
 updatesHeaderBtn?.addEventListener('click', openUpdates);
 updatesModalClose?.addEventListener('click', closeUpdates);
+document.getElementById('updates-history-btn')?.addEventListener('click', (event) => {
+    const history = document.getElementById('updates-history');
+    if (!history) return;
+    const open = history.hidden;
+    history.hidden = !open;
+    event.currentTarget.classList.toggle('active', open);
+    event.currentTarget.innerHTML = open
+        ? '<i class="fa-solid fa-arrow-left"></i> Current release'
+        : '<i class="fa-solid fa-clock-rotate-left"></i> Previous releases';
+});
 updatesModal?.addEventListener('click', (event) => { if (event.target === updatesModal) closeUpdates(); });
 if (localStorage.getItem('streamverse:updates-seen') !== UPDATES_VERSION) openUpdates();
 
@@ -483,24 +493,52 @@ let heroProgressPausedAt = 0;
 let heroProgressElapsedBeforePause = 0;
 const detailsMemoryCache = new Map();
 const detailsInFlight = new Map();
-const hdstreamQualityCache = new Map();
-const hdstreamQualityCheckedAt = new Map();
-const getHdstreamQuality = (key) => {
-    if (hdstreamQualityCache.has(key)) return hdstreamQualityCache.get(key);
-    try {
-        const saved = sessionStorage.getItem(`sv_hdstream_quality:${key}`);
-        if (saved === 'HD' || saved === 'Cam') {
-            hdstreamQualityCache.set(key, saved);
-            return saved;
+const play4uQuality = { ...window.play4uQualityIndex };
+const qualityUpdatesKey = 'sv_play4u_updates:' + window.play4uQualityVersion;
+const internetArchiveMediaIds = new Set([
+    '1398', '14752', '19025', '19404', '205022', '21210', '23790',
+    '256040', '26022', '26247', '262838', '350312', '39523', '40998',
+    '54357', '587030', '626392', '653221', '67178', '799177', '838209',
+    '88329', '1068452', '1069945', '1166133', '1511417', '1741345',
+    '1744462',
+]);
+let qualityUpdates = {};
+try { qualityUpdates = JSON.parse(localStorage.getItem(qualityUpdatesKey)) || {}; } catch (_) { }
+Object.assign(play4uQuality, qualityUpdates);
+
+function qualityKeys(item, type) {
+    const tmdb = item.tmdbId || item.tmdb_id || item.mappings?.tmdb || item.mapping?.tmdb || item.tmdb || item.id;
+    const imdb = item.imdbId || item.imdb_id || item.id;
+    return [
+        /^\d+$/.test(tmdb) && `${type}:${tmdb}`,
+        /^tt\d+$/.test(imdb) && `${type}:${imdb}`,
+    ].filter(Boolean);
+}
+
+function rememberPlay4uPage(items) {
+    const changed = new Set();
+    for (const item of items) {
+        const quality = item.quality;
+        if (quality !== 'HD' && quality !== 'CAM') continue;
+        for (const key of qualityKeys(item, getType(item))) {
+            if (play4uQuality[key] === quality) continue;
+            qualityUpdates[key] = play4uQuality[key] = quality;
+            changed.add(key);
         }
-    } catch (_) { }
-    return '';
-};
-const setHdstreamQuality = (key, quality) => {
-    hdstreamQualityCache.set(key, quality);
-    try { sessionStorage.setItem(`sv_hdstream_quality:${key}`, quality); } catch (_) { }
-};
-const hdstreamQualityInFlight = new WeakSet();
+    }
+    if (!changed.size) return;
+    try { localStorage.setItem(qualityUpdatesKey, JSON.stringify(qualityUpdates)); } catch (_) { }
+    document.querySelectorAll('[data-quality-keys]').forEach(badge => {
+        const keys = badge.dataset.qualityKeys.split(' ');
+        if (!keys.some(key => changed.has(key))) return;
+        const quality = keys.map(key => play4uQuality[key]).find(Boolean);
+        badge.textContent = quality;
+        badge.classList.remove('quality-unknown');
+        badge.classList.toggle('latest-hd', quality === 'HD');
+        badge.classList.toggle('latest-cam', quality === 'CAM');
+    });
+}
+const cardHydrationsInFlight = new WeakSet();
 const similarMemoryCache = new Map();
 const SIMILAR_CACHE_TTL_MS = 10 * 60 * 1000;
 let activeModalRequestId = 0;
@@ -712,6 +750,33 @@ function getYear(item) {
     const y = str.slice(0, 4);
     return (y && /^\d{4}$/.test(y)) ? y : 'N/A';
 }
+function getReleaseDateLabel(item) {
+    if (!item) return 'N/A';
+    const raw = item.releaseDate || item.release_date || item.first_air_date || '';
+    if (typeof raw === 'object' && raw?.year) {
+        const date = new Date(Number(raw.year), Number(raw.month || 1) - 1, Number(raw.day || 1));
+        return Number.isNaN(date.getTime()) ? getYear(item) : date.toLocaleDateString(undefined, {
+            year: 'numeric', month: 'long', day: 'numeric',
+        });
+    }
+    const value = String(raw || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return getYear(item);
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(year, month - 1, day);
+    if (Number.isNaN(date.getTime())) return getYear(item);
+    return date.toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+    });
+}
+
+function getPreReleaseLabel(item = {}, type = 'movie') {
+    if (String(type).toLowerCase() !== 'movie') return '';
+    const date = getMovieReleaseDate(item);
+    if (!date || date.getTime() <= Date.now()) return '';
+    return getReleaseCountdownMarkup(item, type);
+}
 function getRating(item) {
     const r = item.rating || item.vote_average || item.score || item.averageScore;
     const n = parseFloat(r || 0);
@@ -810,6 +875,34 @@ function getItemProvider(item) {
     if (source.includes('hdstream4u') || source.includes('hubstream')) return 'hdstream4u';
 
     return '';
+}
+
+function isInternetArchiveItem(item, provider = '') {
+    const values = [
+        provider,
+        item?.provider,
+        item?.source,
+        item?.sourceProvider,
+        item?.url,
+        item?.link,
+        item?.sourceUrl,
+        item?.href,
+        item?.id,
+    ];
+    if (values.some((value) => /(?:archive\.org|internet\s+archive)/i.test(String(value || '')))) {
+        return true;
+    }
+
+    const mediaId = String(
+        item?.tmdbId ||
+        item?.tmdb_id ||
+        item?.mappings?.tmdb ||
+        item?.mapping?.tmdb ||
+        item?.tmdb ||
+        item?.id ||
+        '',
+    ).trim();
+    return internetArchiveMediaIds.has(mediaId);
 }
 
 function getDefaultPlaybackProvider(type, provider = '', animeLike = false) {
@@ -1428,10 +1521,10 @@ function getDetailsUrl(id, type, provider = '') {
         : `${BASE_URL}/info/${canonicalId}?type=${safeType}`;
 }
 
-async function fetchDetails(id, type, provider = '') {
+async function fetchDetails(id, type, provider = '', forceRefresh = false) {
     const key = getDetailKey(id, type, provider);
     const cached = readDetailCache(id, type, provider);
-    if (cached) return cached;
+    if (cached && !forceRefresh) return cached;
 
     const inFlight = detailsInFlight.get(key);
     if (inFlight) return inFlight;
@@ -4341,6 +4434,83 @@ function initModalTvEpisodes(movie, id, type, provider = '') {
             }));
         } catch (_) {}
     };
+    const showModalUnreleasedEpisode = (seasonNo, episodeNo, latestEpisode, posterUrl = '') => {
+        let dialog = document.getElementById('modal-unreleased-episode-dialog');
+        if (!dialog) {
+            dialog = document.createElement('dialog');
+            dialog.id = 'modal-unreleased-episode-dialog';
+            dialog.innerHTML = `
+                <div class="release-ticket-top"><span>STREAM<span style="color:#e50914">VERSE</span> / EPISODES</span><form method="dialog"><button class="release-close" aria-label="Close">×</button></form></div>
+                <div class="release-ticket-art" hidden><img data-release-art alt=""><span>ON STREAMVERSE</span></div>
+                <div class="release-ticket-body">
+                    <div class="release-ticket-number"><span data-release-season></span><strong data-release-number></strong><span>EPISODE</span></div>
+                    <div class="release-ticket-copy"><p data-release-show></p><h2>Not out yet.</h2><p data-release-message></p></div>
+                </div>
+                <div class="release-status"><span class="release-status-dot"></span> AWAITING RELEASE <span>PLAY4U</span></div>
+                <footer class="release-ticket-actions"><button data-release-home>Home <span>↗</span></button><button data-release-latest><span>▶</span> Watch Episode ${latestEpisode}</button></footer>`;
+            document.body.appendChild(dialog);
+            const style = document.createElement('style');
+            style.textContent = `
+                #modal-unreleased-episode-dialog{margin:auto;width:min(510px,calc(100vw - 32px));padding:0;border:1px solid #383838;border-radius:8px;background:#171717;color:#f1eee7;box-shadow:0 24px 80px #0009;font-family:inherit}
+                #modal-unreleased-episode-dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}
+                #modal-unreleased-episode-dialog button{font:inherit;cursor:pointer}
+                #modal-unreleased-episode-dialog .release-ticket-top{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid #333;font:700 10px monospace;letter-spacing:1px}
+                #modal-unreleased-episode-dialog .release-close{border:0;background:none;color:#aaa;font-size:25px;width:32px;height:32px}
+                #modal-unreleased-episode-dialog .release-ticket-art{height:150px;position:relative;overflow:hidden;border-bottom:1px solid #333}
+                #modal-unreleased-episode-dialog .release-ticket-art[hidden]{display:none}
+                #modal-unreleased-episode-dialog .release-ticket-art img{width:100%;height:100%;object-fit:cover}
+                #modal-unreleased-episode-dialog .release-ticket-art:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#171717,transparent 85%)}
+                #modal-unreleased-episode-dialog .release-ticket-art span{position:absolute;bottom:14px;left:24px;z-index:1;font:10px monospace;letter-spacing:2px}
+                #modal-unreleased-episode-dialog .release-ticket-body{display:flex;gap:24px;padding:30px 24px}
+                #modal-unreleased-episode-dialog .release-ticket-number{flex:0 0 100px;border-right:1px dashed #494949;padding-right:20px;display:flex;flex-direction:column;justify-content:center;gap:6px;font:11px monospace;color:#a19d94}
+                #modal-unreleased-episode-dialog .release-ticket-number strong{font:800 58px/1 'Outfit',sans-serif;color:#f1eee7}
+                #modal-unreleased-episode-dialog .release-ticket-copy h2{font-size:30px;line-height:1.1;margin:0 0 12px}
+                #modal-unreleased-episode-dialog .release-ticket-copy p{font-size:13px;color:#aaa;line-height:1.5;margin:0 0 10px}
+                #modal-unreleased-episode-dialog .release-status{display:flex;gap:9px;padding:12px 22px;background:#24221b;border-block:1px solid #393427;color:#d9c17c;font:11px monospace;letter-spacing:1px}
+                #modal-unreleased-episode-dialog .release-status span:last-child{margin-left:auto;color:#8d8570}
+                #modal-unreleased-episode-dialog .release-status-dot{width:6px;height:6px;margin-top:3px;background:#d9c17c;border-radius:50%}
+                #modal-unreleased-episode-dialog .release-ticket-actions{display:flex;gap:12px;padding:16px 20px}
+                #modal-unreleased-episode-dialog .release-ticket-actions button{padding:13px 16px;border-radius:4px;font-size:13px;font-weight:700}
+                #modal-unreleased-episode-dialog [data-release-home]{background:transparent;border:1px solid #444;color:#ccc}
+                #modal-unreleased-episode-dialog [data-release-latest]{flex:1;background:#eeeae1;border:1px solid #eeeae1;color:#171717}
+                @media(max-width:600px){#modal-unreleased-episode-dialog{width:min(680px,calc(100vw - 24px))}.release-ticket-art{display:none!important}.release-ticket-body{padding:18px}.release-ticket-copy h2{font-size:24px!important}}
+            `;
+            document.head.appendChild(style);
+            dialog.querySelector('[data-release-home]').onclick = () => { dialog.close(); window.location.href = '/'; };
+        }
+        dialog.querySelector('[data-release-season]').textContent = `SEASON ${seasonNo}`;
+        dialog.querySelector('[data-release-number]').textContent = String(episodeNo).padStart(2, '0');
+        dialog.querySelector('[data-release-show]').textContent = String(movie?.title || movie?.name || 'This show');
+        dialog.querySelector('[data-release-message]').textContent = `This episode isn't available on Play4u yet. The latest available is Episode ${latestEpisode}.`;
+        const art = dialog.querySelector('[data-release-art]');
+        const artPanel = art.parentElement;
+        artPanel.hidden = !posterUrl;
+        if (posterUrl) {
+            art.src = posterUrl;
+            art.onerror = () => { artPanel.hidden = true; };
+        }
+        dialog.querySelector('[data-release-latest]').onclick = () => {
+            const latest = seasons.find((season) => Number(season.seasonNo) === Number(seasonNo));
+            const latestEp = latest?.episodes?.find((ep) => Number(ep.episodeNo) === Number(latestEpisode));
+            const url = latestEp?.id || latestEp?.url;
+            if (url) {
+                const requestedProvider = String(provider || selectedProvider || '').trim().toLowerCase();
+                const playbackProvider = ['tmdb', 'local', ''].includes(requestedProvider)
+                    ? 'play4u'
+                    : requestedProvider;
+                const target = new URL(`/player?id=${encodeURIComponent(id)}&type=tv&season=${seasonNo}&episode=${latestEpisode}&provider=${encodeURIComponent(playbackProvider)}`, window.location.origin);
+                target.searchParams.set('resume', '0');
+                // Preserve the provider's real episode identity. Without it,
+                // the player may search the provider catalog again and
+                // reinterpret the requested latest episode as Episode 1/2.
+                target.searchParams.set('episodeId', String(url));
+                target.searchParams.set('seasonTitle', `Season ${seasonNo}`);
+                dialog.close();
+                window.location.assign(target.toString());
+            }
+        };
+        if (!dialog.open) dialog.showModal();
+    };
 const renderSeason = (seasonNoValue, uid) => {
         const seasonNo = Number(seasonNoValue ?? 1);
         const season = findModalSeason(uid, seasonNo);
@@ -4351,7 +4521,10 @@ const renderSeason = (seasonNoValue, uid) => {
         const rangeKey = String(season._uid || season.seasonNo);
         const rangeCount = Math.ceil(season.episodes.length / 50);
         let rangeIndexValue;
-        if (Number(season.seasonNo) === resumeSeasonNo && resumeEpisodeNo > 0) {
+        // Use the continue-watching episode only for the initial range. Once
+        // the user picks a range, preserve that explicit selection instead of
+        // snapping back to the range containing the resumed episode.
+        if (!episodeRanges.has(rangeKey) && Number(season.seasonNo) === resumeSeasonNo && resumeEpisodeNo > 0) {
             rangeIndexValue = Math.floor((resumeEpisodeNo - 1) / 50);
         }
         if (!Number.isFinite(rangeIndexValue)) {
@@ -4402,8 +4575,18 @@ const renderSeason = (seasonNoValue, uid) => {
         };
         const episodesToRender = season.episodes.slice(rangeStart, rangeStart + 50);
         if (descendingEpisodes) episodesToRender.reverse();
+        const availableEpisodeNumbers = season.episodes
+            .filter((ep) => ep._providerAvailable !== false)
+            .map((ep) => Number(ep.episodeNo))
+            .filter((ep) => ep > 0);
+        const latestAvailableEpisode = Math.max(0, ...availableEpisodeNumbers);
+        list.__episodeContext = { season, latestAvailableEpisode };
         list.innerHTML = episodesToRender.map((ep, idx) => {
             const episodeNo = Number(ep.episodeNo || rangeStart + idx + 1);
+            const modalPlaybackProvider = String(
+                selectedProvider !== 'tmdb' ? selectedProvider : (provider || 'play4u'),
+            ).trim().toLowerCase();
+            const isProviderUnavailable = modalPlaybackProvider === 'play4u' && ep._providerAvailable === false;
             const episodeId = String(ep.id || ep.episodeId || '').trim();
             const absoluteEpisodeNo = getModalEpisodeAbsoluteNo(seasons, season.seasonNo, episodeNo);
             const activeProviderRaw = selectedProvider === 'tmdb' ? provider : selectedProvider;
@@ -4453,7 +4636,8 @@ const renderSeason = (seasonNoValue, uid) => {
 
             return `
                 <button type="button"
-                        class="modal-episode-item ${isWatched ? 'watched' : ''} ${isCurrentlyWatching ? 'currently-watching' : ''}"
+                        class="modal-episode-item ${isWatched ? 'watched' : ''} ${isCurrentlyWatching ? 'currently-watching' : ''} ${isProviderUnavailable ? 'modal-episode-unreleased' : ''}"
+                        data-unreleased="${isProviderUnavailable ? 'true' : 'false'}"
                         data-watch-url="/player?${escapeModalHtml(params.toString())}">
                     <div class="modal-episode-thumb ${thumb ? '' : 'no-thumb'}">
                         ${thumb ? `<img src="${escapeModalHtml(thumb)}" alt="" loading="lazy"
@@ -4463,6 +4647,7 @@ const renderSeason = (seasonNoValue, uid) => {
                         <div class="modal-episode-row">
                             <span class="modal-episode-number">E${episodeNo}</span>
                             <strong>${escapeModalHtml(title)}</strong>
+                            ${isProviderUnavailable ? '<span class="modal-episode-unreleased-label">Not released yet</span>' : ''}
                             ${selectedProvider === 'tmdb' ? renderEpisodeRatingBadge(ep._tmdbRating) : ''}
                             ${isCurrentlyWatching ? '<span class="modal-episode-current">Currently watching</span>' : ''}
                             ${isWatched ? '<span class="modal-episode-seen">Seen</span>' : ''}
@@ -4487,12 +4672,30 @@ const renderSeason = (seasonNoValue, uid) => {
             });
         }
 
-        list.querySelectorAll('.modal-episode-item').forEach((btn) => {
-            btn.addEventListener('click', () => {
+        // Delegate the navigation from the list so it remains reliable when
+        // season/range rendering replaces the episode buttons asynchronously.
+        // Using closest() also makes clicks on the thumbnail, title, and play
+        // icon behave identically.
+        if (!list.__episodeNavigationBound) {
+            list.addEventListener('click', (event) => {
+                const btn = event.target?.closest?.('.modal-episode-item');
+                if (!btn || !list.contains(btn)) return;
                 const url = btn.getAttribute('data-watch-url');
-                if (url) window.location.href = url;
+                if (!url) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (btn.dataset.unreleased === 'true') {
+                    const episodeNo = Number(btn.querySelector('.modal-episode-number')?.textContent?.replace(/\D/g, '') || 0);
+                    const context = list.__episodeContext || {};
+                    const currentSeason = context.season || season;
+                    const ep = currentSeason.episodes.find((entry) => Number(entry.episodeNo) === episodeNo);
+                    showModalUnreleasedEpisode(currentSeason.seasonNo, episodeNo, context.latestAvailableEpisode || latestAvailableEpisode, getModalEpisodeImage(ep, currentSeason.seasonImage || modalFallbackImage));
+                    return;
+                }
+                window.location.assign(url);
             });
-        });
+            list.__episodeNavigationBound = true;
+        }
 
         const namespace = window.StreamVerseStorage.namespace(movie);
         const hasTmdbIdentity = namespace === 'tmdb' || (namespace === 'legacy' &&
@@ -4598,6 +4801,140 @@ if (!seasons.length) {
 
     syncProviderSelection();
     renderSeason(selectedSeasonNo);
+
+    // The details payload can contain only TMDB's episode metadata.  When the
+    // card was opened from a resolved provider (for example Play4u), hydrate
+    // the modal with that provider's episode IDs as well; otherwise only the
+    // currently selected episode may resolve in the player.
+    const initialProvider = (['', 'local', 'tmdb'].includes(String(provider || '').trim().toLowerCase())
+        ? (!isModalAnimeLike(movie) && String(type).toLowerCase() === 'tv' ? 'play4u' : '')
+        : String(provider || '').trim().toLowerCase()) ||
+        (!isModalAnimeLike(movie) && String(type).toLowerCase() === 'tv' ? 'play4u' : '');
+    if (initialProvider && initialProvider !== 'tmdb') {
+        const tmdbSeasons = seasons;
+        {
+            list.innerHTML = '<div class="similar-loading">Loading provider episodes...</div>';
+            fetchDetails(id, type, initialProvider).then((providerMovie) => {
+                const providerSeasons = normalizeModalTvSeasons(providerMovie, { preferProviderEpisodes: true });
+                if (!providerSeasons.length) return;
+                // Keep TMDB's fresh titles, images, dates, and descriptions,
+                // while borrowing provider episode IDs/URLs needed for
+                // playback. Provider feeds often label newly added episodes
+                // only as "Episode 102".
+                // Keep every TMDB episode visible, but attach Play4u's
+                // playback identity only where that episode is published.
+                // This lets the card modal show future episodes instead of
+                // silently shrinking the list to the provider catalog.
+                const providerBySeason = new Map(providerSeasons.map((season) => [
+                    Number(season.seasonNo),
+                    season,
+                ]));
+                // Some provider responses are flattened and label every row
+                // as Season 1 even though the Play4u URL contains the real
+                // season number. Re-bucket those rows from the URL first.
+                providerSeasons.flatMap((season) => season.episodes || []).forEach((episode) => {
+                    const rawId = String(episode?.id || episode?.url || episode?.episodeId || '');
+                    const urlMatch = rawId.match(/\/s-0*(\d+)\/ep-0*(\d+)/i);
+                    if (!urlMatch) return;
+                    const seasonNo = Number(urlMatch[1]);
+                    if (!providerBySeason.has(seasonNo)) {
+                        providerBySeason.set(seasonNo, { seasonNo, episodes: [] });
+                    }
+                    providerBySeason.get(seasonNo).episodes.push(episode);
+                });
+                seasons = tmdbSeasons.map((tmdbSeason) => {
+                    const providerSeason = providerBySeason.get(Number(tmdbSeason.seasonNo));
+                    const providerByEpisode = new Map(
+                        (providerSeason?.episodes || []).map((episode) => {
+                            const rawId = String(episode?.id || episode?.url || episode?.episodeId || '');
+                            const urlMatch = rawId.match(/\/s-0*(\d+)\/ep-0*(\d+)/i);
+                            const episodeNo = urlMatch
+                                ? Number(urlMatch[2])
+                                : Number(episode.episodeNo);
+                            return [episodeNo, episode];
+                        }),
+                    );
+                    return {
+                        ...tmdbSeason,
+                        seasonKey: providerSeason?.seasonKey || tmdbSeason.seasonKey,
+                        episodes: (tmdbSeason.episodes || []).map((tmdbEpisode) => {
+                            const episodeNo = Number(tmdbEpisode.episodeNo);
+                            const providerEpisode = providerByEpisode.get(episodeNo);
+                            if (!providerEpisode) {
+                                return { ...tmdbEpisode, _providerAvailable: false };
+                            }
+                            const providerTitle = String(providerEpisode.title || providerEpisode.name || '').trim();
+                            const genericProviderTitle = /^(?:episode|ep\.?)\s*\d+$/i.test(providerTitle);
+                            return {
+                                ...tmdbEpisode,
+                                ...providerEpisode,
+                                _providerAvailable: true,
+                                ...(genericProviderTitle ? {
+                                    title: tmdbEpisode.title || tmdbEpisode.name,
+                                    name: tmdbEpisode.name || tmdbEpisode.title,
+                                } : {}),
+                                image: tmdbEpisode.image || tmdbEpisode.still_path || providerEpisode.image,
+                                overview: tmdbEpisode.overview || tmdbEpisode.description || providerEpisode.overview,
+                            };
+                        }),
+                    };
+                });
+                selectedSeasonNo = Number(seasons.find((s) => Number(s.seasonNo) === Number(selectedSeasonNo))?.seasonNo || seasons[0].seasonNo);
+                selectedSeasonUid = String(seasons.find((s) => Number(s.seasonNo) === selectedSeasonNo)?._uid || '');
+                rebuildSeasonMenu();
+                renderSeason(selectedSeasonNo, selectedSeasonUid);
+            }).catch(() => renderSeason(selectedSeasonNo, selectedSeasonUid));
+        }
+    }
+}
+
+function getMovieReleaseDate(movie = {}) {
+    const raw = movie.releaseDate || movie.release_date || movie.first_air_date || '';
+    if (!raw) return null;
+    const value = String(raw).trim();
+    // TMDB date-only values represent a calendar day, not a UTC timestamp.
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? new Date(`${value}T00:00:00`)
+        : new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function getReleaseCountdownMarkup(movie = {}, type = 'movie') {
+    if (String(type).toLowerCase() !== 'movie') return '';
+    const releaseDate = getMovieReleaseDate(movie);
+    if (!releaseDate || releaseDate.getTime() <= Date.now()) return '';
+    return `
+        <div class="release-countdown" data-release-countdown="${releaseDate.getTime()}" role="status">
+            <i class="fa-solid fa-clock"></i>
+            <span>Releases in <strong class="release-countdown-value">${formatReleaseCountdown(releaseDate.getTime())}</strong></span>
+        </div>`;
+}
+
+function formatReleaseCountdown(timestamp) {
+    const remaining = Math.max(0, Number(timestamp) - Date.now());
+    const totalSeconds = Math.floor(remaining / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const clock = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+    return days > 0 ? `${days}d ${clock}` : clock;
+}
+
+function updateReleaseCountdowns() {
+    document.querySelectorAll('[data-release-countdown]').forEach((element) => {
+        const timestamp = Number(element.getAttribute('data-release-countdown'));
+        if (!Number.isFinite(timestamp) || timestamp <= Date.now()) {
+            element.remove();
+            return;
+        }
+        const value = element.querySelector('.release-countdown-value');
+        if (value) value.textContent = formatReleaseCountdown(timestamp);
+    });
+}
+
+if (!window.__streamVerseReleaseCountdownTimer) {
+    window.__streamVerseReleaseCountdownTimer = window.setInterval(updateReleaseCountdowns, 1000);
 }
 
 function renderDetailsModal(movie, id, type, provider = '') {
@@ -4836,9 +5173,10 @@ function renderDetailsModal(movie, id, type, provider = '') {
                 </div>
                 
                 <div class="modal-action-buttons">
+                    ${getReleaseCountdownMarkup(movie, type) || `
                     <button class="btn btn-watch-now" onclick="watchNow('${id}','${type}', '${resolvedProvider}', ${isModalAnimeLike(movie) ? 'true' : 'false'})">
                         <i class="fa-solid fa-play"></i> Watch Now
-                    </button>
+                    </button>`}
                     <button id="modal-watchlist-btn" class="btn btn-list ${isAdded ? 'btn-in-list' : 'btn-add-list'}" 
                             onclick="handleWatchlistToggle('${id}', '${type}', '${resolvedProvider}')">
                         <i class="fa-solid fa-${isAdded ? 'check' : 'plus'}"></i> ${isAdded ? 'In Your List' : 'Add to List'}
@@ -5060,12 +5398,19 @@ async function fetchTrending() {
             const cachedItems = (cached.results || [])
                 .filter(item => hasUsableMediaId(item) && hasPositiveRating(item))
                 .slice(0, 12);
-            heroItems = await hydrateHeroArtwork(cachedItems);
+            heroItems = cachedItems;
             if (heroItems.length && typeof displayHero === 'function') {
                 displayHero(heroItems[0]);
                 startHeroRotation();
             }
             displayGrid(cachedItems, trendingGrid);
+            hydrateHeroArtwork(cachedItems).then((hydrated) => {
+                if (hydrated?.length) {
+                    heroItems = hydrated;
+                    displayHero(hydrated[0]);
+                    startHeroRotation();
+                }
+            }).catch(() => { });
         }
 
         // Explicitly using the full path to ensure we hit the meta/tmdb trending
@@ -5076,12 +5421,19 @@ async function fetchTrending() {
             .slice(0, 12);
         if (!items.length) return true;
 
-        heroItems = await hydrateHeroArtwork(items);
+        heroItems = items;
         if (heroItems.length) {
             displayHero(heroItems[0]);
             startHeroRotation();
         }
         displayGrid(items, trendingGrid);
+        hydrateHeroArtwork(items).then((hydrated) => {
+            if (hydrated?.length) {
+                heroItems = hydrated;
+                displayHero(hydrated[0]);
+                startHeroRotation();
+            }
+        }).catch(() => { });
         return true;
     } catch (err) {
         console.error('Trending error:', err?.message || err);
@@ -5271,11 +5623,9 @@ async function fetchDramas() {
 }
 
 async function hydrateGridCard(item, card) {
-    if (hdstreamQualityInFlight.has(card)) return;
-    hdstreamQualityInFlight.add(card);
+    if (cardHydrationsInFlight.has(card)) return;
+    cardHydrationsInFlight.add(card);
     try {
-        const perfStart = performance.now();
-        const perfTitle = getTitle(item);
         const img = card.querySelector('img');
         const isBad = (s) => !s || s.includes('placehold.co') || s.includes('No+Image') || s.includes('dramaool.png');
         const normalizeIdentity = (value) => String(value || '')
@@ -5306,52 +5656,11 @@ async function hydrateGridCard(item, card) {
             !getTitle(item) || getTitle(item) === 'Unknown' ||
             !getYear(item) || getYear(item) === 'N/A' ||
             !getRating(item) || getRating(item) === '0.0';
-        const tmdbStart = performance.now();
-        const detailsPromise = needsTmdbDetails
-            ? fetchDetails(item.id, itemType, itemProvider).finally(() => console.info('[homepage-perf] TMDB details', { title: getTitle(item), ms: Math.round(performance.now() - tmdbStart) }))
-            : Promise.resolve(null);
-        const hdstreamStart = performance.now();
-        const hdstreamDetailsPromise = (async () => {
-            const qualityKey = `${itemType}:${item.id}`;
-            const lastChecked = hdstreamQualityCheckedAt.get(qualityKey) || 0;
-            if (Date.now() - lastChecked < 8 * 1000) return null;
-            hdstreamQualityCheckedAt.set(qualityKey, Date.now());
-            try {
-                const base = BASE_URL.replace('/meta/tmdb', '/movies/hdstream4u');
-                const query = encodeURIComponent(getTitle(item));
-                const search = await fetchJsonWithFallback(`${base}/search?query=${query}&page=1`, 8000);
-                const results = Array.isArray(search?.results) ? search.results : [];
-                const wanted = normalizeIdentity(getTitle(item));
-                const wantedType = itemType === 'tv' ? 'tv' : 'movie';
-                const typedResults = results.filter((row) => {
-                    const rowType = String(row?.type || row?.media_type || '').toLowerCase();
-                    return !rowType || rowType === wantedType || (wantedType === 'tv' && rowType === 'series');
-                });
-                const candidate = typedResults.find((row) => {
-                    const candidateTitle = normalizeIdentity(row?.title || row?.name || '');
-                    return candidateTitle === wanted || candidateTitle.startsWith(`${wanted} `) || candidateTitle.includes(` ${wanted} `);
-                }) || null;
-                if (!candidate?.id) return null;
-                return await fetchJsonWithFallback(`${base}/info?id=${encodeURIComponent(candidate.id)}&type=${itemType}`, 10000);
-            } catch (_) {
-                return null;
-            } finally {
-                console.info('[homepage-perf] HDStream lookup', { title: getTitle(item), ms: Math.round(performance.now() - hdstreamStart) });
-            }
-        })();
+        const detailsPromise = needsTmdbDetails ? fetchDetails(item.id, itemType, itemProvider) : null;
         const tmdbPromise = isBad(getPoster(item))
             ? fetchJsonWithFallback(`/${encodeURIComponent(getTitle(item))}`, 5000).catch(() => null)
             : Promise.resolve(null);
-        const promisesStart = performance.now();
-        const [details, tmdbResults, hdstreamDetails] = await Promise.all([detailsPromise, tmdbPromise, hdstreamDetailsPromise]);
-        console.info('[homepage-perf] card loaded', {
-            title: perfTitle,
-            tmdbDetailsRequested: needsTmdbDetails,
-            parallelWaitMs: Math.round(performance.now() - promisesStart),
-            totalMs: Math.round(performance.now() - perfStart),
-            hdstreamFound: Boolean(hdstreamDetails),
-        });
-
+        const [details, tmdbResults] = await Promise.all([detailsPromise, tmdbPromise]);
         const detailsYear = details ? toYearNum(getYear(details)) : 0;
         const detailsIdentityMatches = !!details && isLikelySameTitle(item, details) && (!seedYear || !detailsYear || Math.abs(seedYear - detailsYear) <= 2);
         let poster = details ? getPoster(details) : '';
@@ -5381,24 +5690,6 @@ async function hydrateGridCard(item, card) {
             img.style.opacity = '1';
         }
 
-        // Hydrate other metadata
-        // Only HDStream metadata may update this badge. TMDB titles do not
-        // contain the provider's quality markers and would cause flicker.
-        if (hdstreamDetails && !item?.isPlay4uLatest) {
-            const providerTitle = String(
-                hdstreamDetails.sourceTitle || hdstreamDetails.providerTitle || hdstreamDetails.title || hdstreamDetails.name || '',
-            );
-            const qualityBadge = card.querySelector('[data-quality-badge]');
-            if (qualityBadge) {
-                const quality = /\b(?:4k|web[\s-]*dl)\b/i.test(providerTitle) ? 'HD' : 'Cam';
-                qualityBadge.textContent = quality;
-                qualityBadge.classList.toggle('latest-hd', quality.toUpperCase() === 'HD');
-                qualityBadge.classList.toggle('latest-cam', quality.toUpperCase() !== 'HD');
-                setHdstreamQuality(`${itemType}:${item.id}`, quality);
-            }
-        } else {
-            setHdstreamQuality(`${itemType}:${item.id}`, 'Cam');
-        }
         if (details && detailsIdentityMatches) {
             const ratingVal = getRating(details);
             if (ratingVal !== '0.0') {
@@ -5430,26 +5721,8 @@ async function hydrateGridCard(item, card) {
             }
         }
     } catch (e) { }
-    finally { hdstreamQualityInFlight.delete(card); }
+    finally { cardHydrationsInFlight.delete(card); }
 }
-
-// Recheck provider titles periodically so new HDStream uploads and quality
-// changes appear on cards without reloading the page.
-setInterval(() => {
-    const cards = [...document.querySelectorAll('.movie-card')];
-    let index = 0;
-    const refreshBatch = () => {
-        cards.slice(index, index + 3).forEach((card) => {
-            try {
-                const item = JSON.parse(card.dataset.item || '{}');
-                if (item && item.id) hydrateGridCard(item, card);
-            } catch (_) { }
-        });
-        index += 3;
-        if (index < cards.length) setTimeout(refreshBatch, 700);
-    };
-    refreshBatch();
-}, 10 * 1000);
 
 // ------------------ HERO ---------------------------------------------------
 function displayHero(item) {
@@ -5487,9 +5760,9 @@ function displayHero(item) {
                 </div>
                 <p class="hero-description">${item.description || item.overview || ''}</p>
                 <div class="hero-btns">
-                    <button class="btn btn-watch-now" onclick="watchNow('${id}','${type}','${provider}', ${isModalAnimeLike(item) ? 'true' : 'false'})">
+                    ${getPreReleaseLabel(item, type) || `<button class="btn btn-watch-now" onclick="watchNow('${id}','${type}','${provider}', ${isModalAnimeLike(item) ? 'true' : 'false'})">
                         <i class="fa-solid fa-play"></i> Watch Now
-                    </button>
+                    </button>`}
                     <button class="btn btn-more-info" onclick="openDetails('${id}','${type}')">
                         <i class="fa-solid fa-circle-info"></i> More Info
                     </button>
@@ -5686,7 +5959,7 @@ function displayGrid(items, container, forcedType = null, options = {}) {
         }, { rootMargin: '80px' });
     }
 
-    renderItems.forEach(item => {
+    renderItems.forEach((item, itemIndex) => {
         const normalizedItem = item && typeof item === 'object' ? { ...item } : item;
         const provider = getItemProvider(normalizedItem);
         if (normalizedItem && typeof normalizedItem === 'object') {
@@ -5701,10 +5974,14 @@ function displayGrid(items, container, forcedType = null, options = {}) {
         const ratingProgress = Math.round(ratingNum * 10);
         const detectedType = getType(normalizedItem);
         const type = detectedType || forcedType || 'movie';
-        const qualityLabel = normalizedItem.isPlay4uLatest
-            ? String(normalizedItem.quality || 'HD').toUpperCase()
-            : String(getHdstreamQuality(`${type}:${normalizedItem.id}`) || 'Cam').toUpperCase();
-        const qualityClass = qualityLabel === 'CAM' ? 'latest-cam' : 'latest-hd';
+        const keys = qualityKeys(normalizedItem, type);
+        const cardTmdbId = String(getCanonicalTmdbId(normalizedItem, normalizedItem.id) || '').trim();
+        const qualityLabel = cardTmdbId === '452447' || isInternetArchiveItem(normalizedItem, provider)
+            ? 'HD'
+            : (keys.map(key => play4uQuality[key]).find(Boolean) || '—');
+        const qualityClass = qualityLabel === 'CAM'
+            ? 'latest-cam'
+            : (qualityLabel === 'HD' ? 'latest-hd' : 'quality-unknown');
         const cardLanguages = Array.isArray(normalizedItem.languages)
             ? normalizedItem.languages
             : (Array.isArray(normalizedItem.audioLanguages) ? normalizedItem.audioLanguages : []);
@@ -5759,9 +6036,9 @@ if (watchedItem) {
         setCardGenreIds(card, getGenreIds(normalizedItem));
 
         card.innerHTML = `
-            <img src="${poster}" alt="${title}" loading="lazy"
+            <img src="${poster}" alt="${title}" loading="${container === latestGrid && itemIndex < 24 ? 'eager' : 'lazy'}"
                  onerror="this.src='https://placehold.co/300x450/1a1a2e/e50914?text=No+Image'">
-            <span class="quality-badge ${qualityClass}" data-quality-badge>${qualityLabel}</span>
+            <span class="quality-badge ${qualityClass}" data-quality-badge data-quality-keys="${keys.join(' ')}">${qualityLabel}</span>
             ${languageBadge}
             ${normalizedItem.isNew ? `<span class="new-card-badge">${
                 normalizedItem.latestLabel
@@ -5804,7 +6081,7 @@ if (watchedItem) {
         }
 
         container.appendChild(card);
-        if (container !== trendingGrid && container !== popularTvGrid) {
+        if (container !== trendingGrid && container !== popularTvGrid && container !== latestGrid) {
             hydrationObserver.observe(card);
         }
     });
@@ -5965,6 +6242,7 @@ async function fetchPlay4uLatest(page = 1, append = false, signal = null, retry 
         const items = Array.isArray(data?.results)
             ? data.results
             : (Array.isArray(data?.data?.results) ? data.data.results : []);
+        rememberPlay4uPage(items);
         if (!items.length && retry < 1) {
             // Play4u occasionally returns an empty page while its latest feed
             // is rebuilding. Retry once so refreshes do not leave an empty
@@ -5980,9 +6258,10 @@ async function fetchPlay4uLatest(page = 1, append = false, signal = null, retry 
             return false;
         }
         const totalPages = Number(data?.totalPages || page);
+        let allItems = items;
         const newItems = append
             ? items.filter((item) => !latestItems.some((existing) => String(existing.id) === String(item.id)))
-            : items;
+            : allItems;
         // Some Play4u cache nodes occasionally return the previous page
         // again. Skip that duplicate page automatically so View More still
         // produces visible results instead of appearing unresponsive.
@@ -5996,7 +6275,7 @@ async function fetchPlay4uLatest(page = 1, append = false, signal = null, retry 
         latestPage = page;
         latestItems = append
             ? [...latestItems, ...newItems]
-            : items;
+            : allItems;
         displayGrid(latestItems, latestGrid, null, { includeUnrated: true });
         if (latestMoreBtn) {
             latestMoreBtn.style.display = page < totalPages ? 'inline-flex' : 'none';
@@ -6093,6 +6372,7 @@ setInterval(async () => {
         const data = await fetchJsonWithFallback(`${base}/latest?page=1`);
         const freshItems = Array.isArray(data?.results) ? data.results : [];
         if (!freshItems.length) return;
+        rememberPlay4uPage(freshItems);
         const existingIds = new Set(latestItems.map((item) => String(item.id)));
         const newItems = freshItems.filter((item) => !existingIds.has(String(item.id)));
         if (!newItems.length) return;
@@ -6862,7 +7142,9 @@ async function openDetails(id, type, provider = '', seedItem = null, focusSimila
         let movie = null;
         try {
             // Always revalidate against backend so newly-available trailer URLs are picked up.
-            movie = await fetchDetails(canonicalId, type, provider);
+            // Revalidate modal metadata so release dates do not remain stuck
+            // on an older cached TMDB date after the backend receives updates.
+            movie = await fetchDetails(canonicalId, type, provider, true);
         } catch (err) {
             // If network fails, gracefully fall back to cached/stale payload.
             movie = cached || readStaleDetailCache(canonicalId, type, provider);
