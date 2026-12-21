@@ -1,73 +1,96 @@
-# 🌌 StreamVerse | Endless Entertainment
+<div align="center">
+  <img src="./logo.png" alt="StreamVerse logo" width="104">
+  <h1>StreamVerse</h1>
+  <p><strong>Movies, TV shows, anime, and manga in one cinematic browser experience.</strong></p>
+  <p>
+    <a href="#features">Features</a> ·
+    <a href="#patch-notes">Patch notes</a> ·
+    <a href="#getting-started">Getting started</a>
+  </p>
+</div>
 
-![StreamVerse Hero Banner](./hero-banner.png)
+<img src="./hero-banner.png" alt="StreamVerse homepage preview" width="100%">
 
-StreamVerse is a premium, high-performance web application designed for streaming movies, TV shows, anime, and reading manga. Built with a focus on speed, reliability, and visual excellence, it provides a seamless cinematic experience directly in your browser.
+## 🌌 Overview
 
-## 📝 Latest Patch Notes
+StreamVerse is a browser-based streaming interface built around fast discovery, reliable playback, and a focused dark cinematic UI. Browse movies and TV shows, watch anime, read manga, and keep your progress synced across the experience.
 
-### v1.10.0 — December 21, 2026
+## ✨ Features
 
-- Live online-user counter with animated count changes and instant leave detection.
-- Exact episode switching with more reliable Continue Watching history.
-- Consistent season labels and accurate latest/unreleased episode badges.
-- Improved Play4u audio loading, audio persistence, and playback loudness.
-- Stronger HLS recovery and seeking behavior during long playback sessions.
-- Anime Continue Watching selection, clearing, and cancellation controls.
-- Modal positioning that opens at the top or centers the active TV episode.
+| | Feature | Details |
+|:--:|:--|:--|
+| 🎬 | **Multi-source playback** | HLS/M3U8, DASH, and direct MP4 playback with source switching and recovery |
+| 🔊 | **Audio controls** | Play4u audio selection, Dub/Sub switching, track persistence, and volume controls |
+| 🧭 | **Episode navigation** | Exact episode selection, season navigation, next episode flow, and availability states |
+| ⏱️ | **Continue Watching** | Resume progress, active episode highlighting, and clear/select controls |
+| 🟢 | **Live presence** | Animated online-user count with heartbeat updates and immediate leave detection |
+| 🧩 | **Metadata fallback** | TMDB metadata with fallback API handling and cached catalog data |
+| 📖 | **Manga reader** | Chapter navigation with high-quality image loading |
+| 📱 | **Responsive layouts** | Desktop, mobile, and landscape-friendly controls |
 
-## ✨ Key Features
+## 📝 Patch Notes
 
-- 🎥 **Multi-Source Video Player**: Advanced player supporting HLS/M3U8, DASH, and direct MP4 streams with automatic source switching.
-- 📡 **Resilient API System**: Intelligent fallback mechanism that automatically switches between primary and secondary metadata servers (TMDB, Consumet) to ensure 24/7 uptime.
-- 🇰🇷 **K-Drama & Anime**: Dedicated sections for Asian dramas and anime with specialized scrapers and providers.
-- 📖 **Manga Reader**: Integrated manga reader with high-quality image loading and chapter navigation.
-- 🔇 **Silent Audio Switching**: Change audio tracks (Dub/Sub) without video stutters or interruptions.
-- 🌓 **Dynamic Design**: A stunning, responsive UI with glassmorphism, micro-animations, and a mobile-optimized tab layout.
-- ⚡ **Lightning Fast**: Local caching system for metadata and search results, reducing load times significantly.
+### 🚀 v1.10.0 · December 21, 2026
+
+| Area | Update |
+|:--|:--|
+| **Presence** | Added a live online-user counter with animated count changes and instant leave detection |
+| **Playback** | Episode switching now stays on the exact selected episode instead of falling back to saved history |
+| **Continue Watching** | Active episodes are highlighted more reliably when returning to the homepage |
+| **Metadata** | Player season labels now match the homepage, with accurate latest and unreleased badges |
+| **Audio** | Improved Play4u audio loading, audio-track persistence, and default playback loudness |
+| **Reliability** | Improved HLS recovery and long-playback seeking behavior |
+| **Anime** | Added Continue Watching selection, clear, clear all, and cancel controls |
+| **Interface** | Modals open at the top or center the active TV episode when progress exists |
 
 ## 🛠️ Tech Stack
 
-- **Frontend**: Vanilla HTML5, CSS3 (Custom Variables/Tokens), JavaScript (ES6+)
-- **Video Playback**: [Hls.js](https://github.com/video-dev/hls.js), [Plyr.js](https://plyr.io/), [Dash.js](https://github.com/Dash-Industry-Forum/dash.js)
-- **APIs**: TMDB Meta API (Primary), Consumet API (Fallback)
-- **Styling**: Pure CSS with cinematic dark-mode aesthetics.
+- 🖥️ **Frontend:** HTML5, CSS3, and vanilla JavaScript
+- ▶️ **Playback:** Hls.js, Plyr.js, and Dash.js
+- 🎞️ **Metadata:** TMDB Meta API with fallback providers
+- 🔐 **Authentication and sync:** Firebase
+- ⚙️ **Development server:** Node.js
 
 ## 🚀 Getting Started
 
-### Prerequisites
-- A modern web browser (Chrome, Firefox, Safari, Edge).
-- A local web server (optional, but recommended for development).
+### 📋 Requirements
 
-### Installation
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/JeetRana1/StreamVerse.git
-   ```
-2. Navigate to the project folder:
-   ```bash
-   cd StreamVerse
-   ```
-3. Open `index.html` in your browser or serve it using a local server:
-   ```bash
-   # Example using python
-   python -m http.server 8000
-   ```
+- Node.js
+- A modern browser
+- A local API instance or configured production API endpoint
 
-## 🛡️ Resilience & Fallback Logic
+### 💻 Run locally
 
-StreamVerse is built to be "unbreakable." If the primary metadata API (yourdomain.com) returns an error or times out, the system automatically:
-1. Retries the request with an alternate media type (TV vs Movie).
-2. Falls back to a secondary production server.
-3. Attempts a final "last-resort" fetch on the primary server with extended timeouts.
+```bash
+git clone https://github.com/JeetRana1/StreamVerse.git
+cd StreamVerse
+npm install
+node start_site.js
+```
 
-## 📱 Mobile Experience
+Then open `http://localhost:3005`.
 
-StreamVerse is fully responsive and features a **Mobile Tabs Navigation** for a native app-like experience on iOS and Android devices.
+The local server reads environment values and serves the frontend configuration needed by the app. Use `.env.example` as a starting point for local setup.
+
+## 🗂️ Project Layout
+
+```text
+index.html          Homepage
+anime.html          Anime catalog
+manga.html          Manga reader
+player.html         Video player
+script.js           Homepage behavior
+anime-script.js     Anime behavior
+player.html         Playback and episode controls
+style.css           Shared visual system
+start_site.js       Local frontend server
+config.js           API endpoint configuration
+```
 
 ## ⚖️ Disclaimer
 
-StreamVerse does not host any files on its servers. All content is provided by non-affiliated third-party providers.
+StreamVerse does not host media files on its servers. Content and playback sources are provided by non-affiliated third-party services. Use the project responsibly and comply with the laws and terms that apply in your region.
 
----
-Developed with ❤️ by the StreamVerse Team.
+<div align="center">
+  <sub>Built for a better way to find and watch what you love.</sub>
+</div>
