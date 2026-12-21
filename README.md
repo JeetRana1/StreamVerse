@@ -81,16 +81,15 @@ The local server reads environment values and serves the frontend configuration 
 ## 🗂️ Project Layout
 
 ```text
-index.html          Homepage
-anime.html          Anime catalog
-manga.html          Manga reader
-player.html         Video player
-script.js           Homepage behavior
-anime-script.js     Anime behavior
-player.html         Playback and episode controls
-style.css           Shared visual system
-start_site.js       Local frontend server
-config.js           API endpoint configuration
+index.html      ---> Homepage
+anime.html      ---> Anime catalog
+manga.html      ---> Manga reader
+player.html     ---> Video player and episode controls
+script.js       ---> Homepage behavior
+anime-script.js ---> Anime behavior
+style.css       ---> Shared visual system
+start_site.js   ---> Local frontend server
+config.js       ---> API endpoint configuration
 ```
 
 ## ⚖️ Disclaimer
