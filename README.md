@@ -4,8 +4,7 @@
   <p><strong>Movies, TV shows, anime, and manga in one cinematic browser experience.</strong></p>
   <p>
     <a href="#features">Features</a> ·
-    <a href="#patch-notes">Patch notes</a> ·
-    <a href="#getting-started">Getting started</a>
+    <a href="#patch-notes">Patch notes</a>
   </p>
 </div>
 
@@ -54,29 +53,6 @@ StreamVerse is a browser-based streaming interface built around fast discovery, 
 - 🎞️ **Metadata:** Metadata API with fallback sources
 - 🔐 **Authentication and sync:** Firebase
 - ⚙️ **Development server:** Node.js
-
-<a id="getting-started"></a>
-
-## 🚀 Getting Started
-
-### 📋 Requirements
-
-- Node.js
-- A modern browser
-- A local API instance or configured production API endpoint
-
-### 💻 Run locally
-
-```bash
-git clone https://github.com/JeetRana1/StreamVerse.git
-cd StreamVerse
-npm install
-node start_site.js
-```
-
-Then open `http://localhost:3005`.
-
-The local server reads environment values and serves the frontend configuration needed by the app. Use `.env.example` as a starting point for local setup.
 
 ## 🗂️ Project Layout
 
