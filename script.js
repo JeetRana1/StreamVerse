@@ -1,6 +1,8 @@
 ﻿// Apply user display preferences before rendering the page.
 (() => {
     try {
+        const interfaceStyle = localStorage.getItem('streamverse:interface-style-v2') || 'normal';
+        document.documentElement.dataset.interfaceStyle = interfaceStyle === 'ticket' ? 'ticket' : 'normal';
         const preferences = JSON.parse(localStorage.getItem('streamverse:customization') || '{}');
         if (preferences.accent && preferences.accent !== 'default') {
             document.documentElement.dataset.streamverseAccent = preferences.accent;
@@ -277,7 +279,7 @@ function toggleDescription() {
 const IMG_BASE = 'https://image.tmdb.org/t/p/';
 const API_TIMEOUT_MS = 7000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const CACHE_PREFIX = 'sv_cache_v1:';
+const CACHE_PREFIX = 'sv_cache_v2:';
 const DETAIL_CACHE_TTL_MS = 30 * 60 * 1000;
 
 // ------------------ API SWITCHER ------------------------------------------
@@ -306,7 +308,7 @@ function getCurrentApiSource() {
     if (isDevHost()) return 'local';
     const saved = String(localStorage.getItem('api_source') || '').toLowerCase();
     const source = saved === 'local' || saved === 'prod' ? saved : getDefaultApiSource();
-    if (source === 'local') return 'prod';
+    if (source === 'local') return 'local';
     return source;
 }
 
@@ -577,6 +579,7 @@ header.classList.toggle('scrolled', window.scrollY > 50);
 
 // ------------------ INIT --------------------------------------------------
 document.addEventListener('DOMContentLoaded', async () => {
+    startActiveUsersCounter();
     renderGenreFilterPanel();
     updateGenreFilterButtonState();
 
@@ -648,6 +651,42 @@ document.addEventListener('DOMContentLoaded', async () => {
         showErrorPage();
     }
 });
+
+function startActiveUsersCounter() {
+    const badge = document.getElementById('active-users-counter');
+    if (!badge || !window.crypto?.randomUUID) return;
+    const id = sessionStorage.getItem('sv_presence_id') || crypto.randomUUID();
+    sessionStorage.setItem('sv_presence_id', id);
+    const endpoint = `${new URL(BASE_URL).origin}/presence/heartbeat`;
+    const beat = async () => {
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id }),
+            });
+            const data = await response.json();
+            const count = Number(data.active);
+            if (Number.isFinite(count)) {
+                const value = badge.querySelector('b');
+                const previous = Number(value.textContent) || 0;
+                if (count !== previous) {
+                    badge.classList.remove('users-count-up', 'users-count-down');
+                    void badge.offsetWidth;
+                    badge.classList.add(count > previous ? 'users-count-up' : 'users-count-down');
+                }
+                value.textContent = String(count);
+            }
+        } catch (_) { }
+    };
+    beat();
+    setInterval(beat, 15000);
+    window.addEventListener('pagehide', () => {
+        try {
+            navigator.sendBeacon(endpoint.replace('/heartbeat', '/leave'),
+                new Blob([JSON.stringify({ id })], { type: 'application/json' }));
+        } catch (_) { }
+    }, { once: true });
+}
 
 window.addEventListener('resize', () => {
     applyContinueGridLayout();
@@ -3637,7 +3676,12 @@ function getModalSeasonNumber(season, fallback = 1) {
 }
 
 function getModalEpisodeTitle(ep, episodeNo = 0) {
-    const raw = String(ep?.title || ep?.name || ep?.episodeName || ep?.episode_name || '').trim();
+    let raw = String(ep?.title || ep?.name || ep?.episodeName || ep?.episode_name || '').trim();
+    // Some Play4u metadata prefixes the title with the episode number
+    // (for example "103BBHin Day 102..."). The UI already renders E103.
+    if (episodeNo > 0) {
+        raw = raw.replace(new RegExp(`^${episodeNo}\\s*`, 'i'), '').trim();
+    }
     if (!raw || /^episode\s*\d*$/i.test(raw)) return `Episode ${episodeNo || ''}`.trim();
     return raw;
 }
@@ -3686,11 +3730,17 @@ function getModalSeasonCacheKey(id, seasonNo) {
     return `${normalizeTmdbId(id)}:s${Number(seasonNo)}`;
 }
 
-function extractModalSeasonEpisodes(payload) {
+function extractModalSeasonEpisodes(payload, seasonNo = 0) {
     const source = payload?.data || payload || {};
     return Array.isArray(source?.episodes)
         ? source.episodes
-        : (Array.isArray(source?.season?.episodes) ? source.season.episodes : []);
+        : (Array.isArray(source?.season?.episodes)
+            ? source.season.episodes
+            : (Array.isArray(source?.seasons)
+                ? (source.seasons.find((entry) =>
+                    Number(entry?.season ?? entry?.seasonNo ?? entry?.season_number) === Number(seasonNo)
+                )?.episodes || [])
+                : []));
 }
 
 function renderEpisodeRatingBadge(episode) {
@@ -3729,7 +3779,7 @@ function normalizeModalDetailedEpisode(ep, idx = 0) {
 }
 
 function mergeModalSeasonEpisodeDetails(season, payload) {
-    const detailed = extractModalSeasonEpisodes(payload).map(normalizeModalDetailedEpisode);
+    const detailed = extractModalSeasonEpisodes(payload, season?.seasonNo).map(normalizeModalDetailedEpisode);
     if (!season || !detailed.length) return false;
     season.episodes = season.episodes.map((ep, idx) => {
         const episodeNo = getModalEpisodeNumber(ep, idx + 1);
@@ -3737,7 +3787,12 @@ function mergeModalSeasonEpisodeDetails(season, payload) {
         if (!rich) return ep;
         const providerTitle = getModalEpisodeTitle(ep, episodeNo);
         const richTitle = getModalEpisodeTitle(rich, episodeNo);
-        const title = /^episode\s*\d*$/i.test(providerTitle) ? richTitle : providerTitle;
+         // Play4u can supply a placeholder label such as
+         // "S20 - Season 20 Marking its mile..." for a newly released
+         // episode. Prefer the hydrated TMDB title in that case.
+        // This merge is only used for TMDB episode hydration. Always prefer
+        // the hydrated title so Play4u labels cannot overwrite it.
+        const title = richTitle;
         const verified = String(payload?.tmdb_id || '') === String(season._tmdbId || '') &&
             String(rich.show_id) === String(season._tmdbId) &&
             rich.season_number === Number(season.seasonNo) &&
@@ -3832,24 +3887,16 @@ async function hydrateModalSeasonEpisodeDetails(id, season) {
         for (const url of urls) {
             try {
                 const parsed = await fetchJsonWithFallback(url, 9000);
-                if (extractModalSeasonEpisodes(parsed).length) {
+                if (extractModalSeasonEpisodes(parsed, seasonNo).length) {
                     modalSeasonEpisodeDetailCache.set(key, parsed);
                     return parsed;
                 }
             } catch (_) { }
         }
 
-        try {
-            const apiOrigin = String(BASE_URL || '').split('/meta/tmdb')[0];
-            const tmdbSeasonUrl = `https://www.themoviedb.org/tv/${encodeURIComponent(tmdbId)}/season/${encodeURIComponent(seasonNo)}`;
-            const html = await fetchModalTextWithTimeout(`${apiOrigin}/utils/proxy?url=${encodeURIComponent(tmdbSeasonUrl)}`, 12000);
-            const parsed = parseModalTmdbPublicSeasonHtml(html, seasonNo);
-            if (parsed) {
-                modalSeasonEpisodeDetailCache.set(key, parsed);
-                return parsed;
-            }
-        } catch (_) { }
-
+        // Do not scrape themoviedb.org as a fallback. TMDB commonly blocks
+        // that HTML request and produces noisy 502 errors; the API payload
+        // above is the canonical source for episode metadata.
         const empty = { season: seasonNo, episodes: [] };
         modalSeasonEpisodeDetailCache.set(key, empty);
         return empty;
@@ -3864,7 +3911,20 @@ async function hydrateModalSeasonEpisodeDetails(id, season) {
 
 function normalizeModalTvSeasons(movie, options = {}) {
     const preferProviderEpisodes = options?.preferProviderEpisodes === true;
-    const sourceSeasons = Array.isArray(movie?.seasons) ? movie.seasons : [];
+    const groupedParts = Array.isArray(movie?.episodeGroups)
+        ? movie.episodeGroups.filter((group) =>
+            Array.isArray(group?.episodes) &&
+            group.episodes.length &&
+            /^(?:part|volume|netflix|special)/i.test(String(group?.name || '').trim())
+        )
+        : [];
+    const sourceSeasons = groupedParts.length > 0
+        ? groupedParts.map((group, index) => ({
+            ...group,
+            season: index + 1,
+            name: group.name || `Part ${index + 1}`,
+        }))
+        : (Array.isArray(movie?.seasons) ? movie.seasons : []);
     const normalized = sourceSeasons
         .map((season, seasonIdx) => {
             const seasonNo = getModalSeasonNumber(season, seasonIdx + 1);
@@ -3887,12 +3947,17 @@ function normalizeModalTvSeasons(movie, options = {}) {
             return {
                 seasonNo,
                 _uid: `n:${seasonNo}`,
-                seasonTitle: String(season?.name || season?.title || `Season ${seasonNo}`).trim(),
+                seasonTitle: groupedParts.length > 1
+                    ? String(season?.name || season?.title || `Part ${seasonNo}`).trim()
+                    : (seasonNo > 0 ? `Season ${seasonNo}` : String(season?.name || season?.title || 'Specials').trim()),
                 seasonKey: String(season?.providerAnimeId || season?.id || '').trim(),
+                _isEpisodeGroup: groupedParts.length > 1,
                 seasonImage,
                 episodes: episodes.map((ep, epIdx) => ({
                     ...ep,
                     episodeNo: getModalEpisodeNumber(ep, epIdx + 1),
+                    _sourceSeason: Number(ep?._sourceSeason || 0),
+                    _sourceEpisode: Number(ep?._sourceEpisode || 0),
                     title: String(movie?.id || movie?.tmdb_id || movie?.tmdbId || '') === '262838' && seasonNo === 2 && getModalEpisodeNumber(ep, epIdx + 1) === 8
                         ? 'Episode 8 :  ft. MC Stan, Tanmay Bhat, Madhur Virli, Arpit Bala'
                         : ep?.title,
@@ -3902,6 +3967,9 @@ function normalizeModalTvSeasons(movie, options = {}) {
                     image: String(movie?.id || movie?.tmdb_id || movie?.tmdbId || '') === '262838' && seasonNo === 2 && getModalEpisodeNumber(ep, epIdx + 1) === 8
                         ? 'https://media.themoviedb.org/t/p/w160_and_h90_face/rkMv0bfDXPZ8DXCxj33SxitlCuN.jpg'
                         : getModalEpisodeImage(ep, seasonImage) || ep?.image,
+                    _tmdbGroupImage: groupedParts.length > 0
+                        ? (getModalEpisodeImage(ep, seasonImage) || ep?.image || '')
+                        : '',
                 })),
             };
         })
@@ -3950,6 +4018,10 @@ async function fetchModalHdstreamBonusSeason(movie, id) {
     const tmdbId = normalizeTmdbId(id);
     if (!tmdbId) return [];
     const isLatent = tmdbId === '262838';
+    // Bonus/special episodes are opt-in only. Keep the manually curated
+    // India’s Got Latent entries below, but never infer Bonus content for
+    // unrelated TV shows from a provider search.
+    if (!isLatent) return [];
     if (!title && !isLatent) return [];
     const modalFallbackImage = getModalEpisodeImage(movie);
     const latentBonusFallback = {
@@ -3969,11 +4041,27 @@ async function fetchModalHdstreamBonusSeason(movie, id) {
             },
             {
                 episodeNo: 2,
-                id: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2BE2.mkv',
-                url: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2BE2.mkv',
+                id: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2BE2.mkv',
+                url: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2BE2.mkv',
                 title: 'Bonus EP2 ft. Badshah, Sourav Joshi, Harssh Limbachiyaa, Rajat Sood',
                 name: 'Bonus EP2 ft. Badshah, Sourav Joshi, Harssh Limbachiyaa, Rajat Sood',
                 image: 'https://i.ytimg.com/vi/otawyZaOxvs/maxresdefault.jpg',
+            },
+            {
+                episodeNo: 3,
+                id: 'https://archive.org/download/IGL-262838/I.G.L-2BE3.mkv',
+                url: 'https://archive.org/download/IGL-262838/I.G.L-2BE3.mkv',
+                title: 'Bonus EP3 ft. Deepak Kalal, Ravi Gupta, Agu Stanley',
+                name: 'Bonus EP3 ft. Deepak Kalal, Ravi Gupta, Agu Stanley',
+                image: 'https://i.ytimg.com/vi/fzyL44FH2fI/hq720.jpg?sqp=-oaymwErCNAFEJQDSFryq4qpAx0IARUAAIhCGAHYAQHiAQoIGBACGAY4AUABuALzGA==&rs=AOn4CLCpei64gNPdqewL4RIYymkLkUYSmQ',
+            },
+            {
+                episodeNo: 4,
+                id: 'https://archive.org/download/IGL-262838/I.G.L-2BE4.mkv',
+                url: 'https://archive.org/download/IGL-262838/I.G.L-2BE4.mkv',
+                title: 'Bonus EP4 ft. Ayushmann Khurrana, Suhani Shah, Kullu, Rajat Sood',
+                name: 'Bonus EP4 ft. Ayushmann Khurrana, Suhani Shah, Kullu, Rajat Sood',
+                image: 'https://i.ytimg.com/vi/NQ6gWHMvna8/sddefault.jpg',
             },
         ],
     };
@@ -3986,7 +4074,22 @@ async function fetchModalHdstreamBonusSeason(movie, id) {
         if (!searchResponse.ok) return isLatent ? [latentBonusFallback] : [];
         const searchPayload = await searchResponse.json().catch(() => ({}));
         const results = Array.isArray(searchPayload?.results) ? searchPayload.results : [];
-        const match = results.find((entry) => String(entry?.type || '').toLowerCase() === 'tv') || results[0];
+        const queryTitle = normalizeModalTitleForMatch(title);
+        const queryTokens = new Set(queryTitle.split(/\s+/).filter((token) => token.length > 2));
+        const scoredResults = results
+            .filter((entry) => String(entry?.type || '').toLowerCase() === 'tv' || !entry?.type)
+            .map((entry) => {
+                const resultTitle = normalizeModalTitleForMatch(
+                    entry?.title || entry?.name || entry?.showName || entry?.seriesName || ''
+                );
+                const resultTokens = new Set(resultTitle.split(/\s+/).filter((token) => token.length > 2));
+                const overlap = [...queryTokens].filter((token) => resultTokens.has(token)).length;
+                const containsMatch = resultTitle.includes(queryTitle) || queryTitle.includes(resultTitle);
+                return { entry, resultTitle, score: (containsMatch ? 100 : 0) + overlap * 10 };
+            })
+            .sort((a, b) => b.score - a.score);
+        const bestMatch = scoredResults[0];
+        const match = bestMatch && bestMatch.score > 0 ? bestMatch.entry : null;
         if (!match?.url && !match?.id) return isLatent ? [latentBonusFallback] : [];
         const infoResponse = await fetch(`${providerBase}/info?id=${encodeURIComponent(String(match.url || match.id))}&type=tv`);
         if (!infoResponse.ok) return isLatent ? [latentBonusFallback] : [];
@@ -4045,12 +4148,21 @@ async function fetchModalHdstreamBonusSeason(movie, id) {
         return {
             ...episode,
             episodeNo: epNo,
-            id: seasonName === 'Netflix Special' && isLatent && index === 1
-                ? 'https://vidaraa.cc/e/FzuyETJy22qaI'
-                : String(episode?.episodeId || episode?.url || episode?.id || '').trim(),
-            url: seasonName === 'Netflix Special' && isLatent && index === 1
-                ? 'https://vidaraa.cc/e/FzuyETJy22qaI'
-                : String(episode?.url || episode?.episodeId || '').trim(),
+            id: seasonName === 'Netflix Special' && isLatent && index === 0
+                ? 'https://archive.org/download/IGL-262838/I.G.L-NF2E1.mkv'
+                : seasonName === 'Netflix Special' && isLatent && index === 1
+                    ? 'https://archive.org/download/IGL-262838/I.G.L-NF2E2.mkv'
+                    : String(episode?.episodeId || episode?.url || episode?.id || '').trim(),
+            url: seasonName === 'Netflix Special' && isLatent && index === 0
+                ? 'https://archive.org/download/IGL-262838/I.G.L-NF2E1.mkv'
+                : seasonName === 'Netflix Special' && isLatent && index === 1
+                    ? 'https://archive.org/download/IGL-262838/I.G.L-NF2E2.mkv'
+                    : String(episode?.url || episode?.episodeId || '').trim(),
+            subtitles: seasonName === 'Netflix Special' && isLatent
+                ? [{ label: 'English (Archive)', srclang: 'en', src: index === 0
+                    ? 'https://archive.org/download/IGL-262838/I.G.L-NF2E1.srt'
+                    : 'https://archive.org/download/IGL-262838/I.G.L-NF2E2.srt', provider: 'archive.org' }]
+                : (Array.isArray(episode?.subtitles) ? episode.subtitles : undefined),
             title: swappedTitle || (useCustomTitles ? customBonusTitles[epNo] : null) || String(episode?.title || episode?.name || `Bonus EP ${epNo}`).trim(),
             name: swappedTitle || (useCustomTitles ? customBonusTitles[epNo] : null) || String(episode?.title || episode?.name || `Bonus EP ${epNo}`).trim(),
             image: imageOverrides[epNo] || bonusThumbnails[epNo] || getModalEpisodeImage(episode, modalFallbackImage),
@@ -4070,7 +4182,12 @@ async function fetchModalHdstreamBonusSeason(movie, id) {
     }
 
     const netflixSpecials = providerEpisodes.filter(isNetflixSpecialEpisode);
-    const plainBonus = providerEpisodes.filter((episode) => !isNetflixSpecialEpisode(episode));
+    // India’s Got Latent has four curated Bonus episodes. Some provider
+    // responses duplicate the fourth entry as a fifth episode (for example,
+    // "E5Bonus EP 4"), so keep only the intended four custom entries.
+    const plainBonus = providerEpisodes
+        .filter((episode) => !isNetflixSpecialEpisode(episode))
+        .slice(0, 4);
     const seasons = [];
     if (plainBonus.length) seasons.push(buildSeason('Bonus', plainBonus));
     if (netflixSpecials.length) {
@@ -4134,7 +4251,7 @@ function getModalEpisodeAbsoluteNo(seasons, targetSeasonNo, episodeNo) {
     return offset + Number(episodeNo || 0);
 }
 
-function getModalEpisodeKeys({ provider = '', seasonKey = '', episodeId = '', seasonNo = 0, episodeNo = 0, absoluteEpisodeNo = 0 }) {
+function getModalEpisodeKeys({ provider = '', seasonKey = '', episodeId = '', seasonNo = 0, episodeNo = 0, absoluteEpisodeNo = 0, seasonTitle = '' }) {
     const keys = [];
     const safeProvider = String(provider || '').trim().toLowerCase();
     const safeSeasonKey = String(seasonKey || '').trim().toLowerCase();
@@ -4146,6 +4263,13 @@ function getModalEpisodeKeys({ provider = '', seasonKey = '', episodeId = '', se
     if (safeProvider && safeSeasonKey && safeAbsoluteNo > 0) keys.push(`provider:${safeProvider}:series:${safeSeasonKey}:abs:${safeAbsoluteNo}`);
     if (safeProvider && safeSeasonKey && safeSeasonNo > 0 && safeEpisodeNo > 0) keys.push(`provider:${safeProvider}:series:${safeSeasonKey}:s${safeSeasonNo}:e${safeEpisodeNo}`);
     if (safeSeasonNo > 0 && safeEpisodeNo > 0) keys.push(`local:s${safeSeasonNo}:e${safeEpisodeNo}`);
+    if (safeSeasonNo <= 0 && safeEpisodeNo > 0) {
+        keys.push(`local:s0:e${safeEpisodeNo}`);
+        if (/^bonus$/i.test(String(seasonTitle || '').trim())) {
+            // Compatibility with the old Bonus progress namespace only.
+            keys.push(`local:s1:e${safeEpisodeNo}`);
+        }
+    }
     return [...new Set(keys)];
 }
 
@@ -4200,13 +4324,35 @@ function getModalResumeTime(progressInfo) {
     return Math.max(0, Math.floor(time));
 }
 
-function isModalCurrentlyWatchingEpisode(continueEntry, seasonNo, episodeNo, progressInfo) {
+function isModalCurrentlyWatchingEpisode(continueEntry, seasonNo, episodeNo, progressInfo, seasonTitle = '') {
     if (!continueEntry) return false;
-    const entrySeasonNo = Number(continueEntry.seasonNo || 0) ||
-        (Number(continueEntry.seasonIndex) >= 0 ? Number(continueEntry.seasonIndex) + 1 : 0);
-    const entryEpisodeNo = Number(continueEntry.episodeNo || 0) ||
-        (Number(continueEntry.episodeIndex) >= 0 ? Number(continueEntry.episodeIndex) + 1 : 0);
-    if (entrySeasonNo !== Number(seasonNo || 0) || entryEpisodeNo !== Number(episodeNo || 0)) return false;
+    const entrySeasonNo = continueEntry.seasonNo != null
+        ? Number(continueEntry.seasonNo)
+        : (Number(continueEntry.seasonIndex) >= 0 ? Number(continueEntry.seasonIndex) + 1 : 0);
+    const entryEpisodeNo = continueEntry.episodeNo != null
+        ? Number(continueEntry.episodeNo)
+        : (Number(continueEntry.episodeIndex) >= 0 ? Number(continueEntry.episodeIndex) + 1 : 0);
+    let normalizedEntrySeasonNo = entrySeasonNo;
+    let normalizedEntryEpisodeNo = entryEpisodeNo;
+    if (String(continueEntry.id || '') === '71446' && /^part\s+\d+$/i.test(String(seasonTitle || ''))) {
+        const providerEpisodeMatch = String(continueEntry.episodeId || '').match(/s(\d+)e(\d+)/i);
+        const providerSeasonNo = providerEpisodeMatch ? Number(providerEpisodeMatch[1]) : 0;
+        const providerEpisodeNo = providerEpisodeMatch ? Number(providerEpisodeMatch[2]) : 0;
+        if (providerSeasonNo === 3) {
+            normalizedEntrySeasonNo = 5;
+            normalizedEntryEpisodeNo = providerEpisodeNo;
+        } else if (providerSeasonNo === 2) {
+            normalizedEntrySeasonNo = providerEpisodeNo > 8 ? 4 : 3;
+            normalizedEntryEpisodeNo = providerEpisodeNo > 8 ? providerEpisodeNo - 8 : providerEpisodeNo;
+        } else if (providerSeasonNo === 1) {
+            normalizedEntrySeasonNo = providerEpisodeNo > 13 ? 2 : 1;
+            normalizedEntryEpisodeNo = providerEpisodeNo > 13 ? providerEpisodeNo - 13 : providerEpisodeNo;
+        }
+    }
+    if (normalizedEntrySeasonNo !== Number(seasonNo || 0) || normalizedEntryEpisodeNo !== Number(episodeNo || 0)) return false;
+    const savedSeasonTitle = String(continueEntry.seasonTitle || continueEntry.seasonName || '').trim();
+    if (Number(seasonNo) <= 0 && savedSeasonTitle && seasonTitle && String(continueEntry.id || '') !== '71446' &&
+        normalizeModalTitleForMatch(savedSeasonTitle) !== normalizeModalTitleForMatch(seasonTitle)) return false;
 
     const progressPercent = Number(progressInfo?.percent || 0);
     const entryPercent = Number(continueEntry.percent || continueEntry.progress || 0);
@@ -4215,7 +4361,14 @@ function isModalCurrentlyWatchingEpisode(continueEntry, seasonNo, episodeNo, pro
     const computedPercent = Number.isFinite(duration) && duration > 0 ? (currentTime / duration) * 100 : 0;
     const bestPercent = Math.max(progressPercent, entryPercent, computedPercent);
 
-    return currentTime >= 5 && bestPercent < 99.5;
+    // Extras use season 0 and can legitimately be saved before five seconds
+    // have elapsed. Still identify the saved Bonus/Netflix Special episode as
+    // the current one in the modal.
+    const isExtrasEntry = Number(seasonNo || 0) <= 0 ||
+        /bonus|netflix[\s\-]*special/i.test(String(continueEntry.seasonTitle || continueEntry.seasonName || ''));
+    const episodeWasExplicitlySelected = Number(continueEntry.selectedAt || 0) > 0;
+    return (episodeWasExplicitlySelected || (isExtrasEntry ? currentTime >= 0 : currentTime >= 5)) &&
+        bestPercent < 99.5;
 }
 
 function buildModalTvEpisodesSection(movie, id, type, provider = '') {
@@ -4320,12 +4473,28 @@ function initModalTvEpisodes(movie, id, type, provider = '') {
         ? seasons.find((season) => Number(season.seasonNo) === 20)
         : null) || seasons.find((season) => Number(season.seasonNo) === 1) || seasons[0];
     const resumeSeasonNo = Number(continueEntry?.seasonNo || continueEntry?.season || 0);
+    const resumeSeasonTitle = String(continueEntry?.seasonTitle || continueEntry?.seasonName || '').trim();
     const resumeEpisodeNo = Number(continueEntry?.episodeNo || continueEntry?.episode || 0) ||
         (Number(continueEntry?.episodeIndex) >= 0 ? Number(continueEntry.episodeIndex) + 1 : 0);
     const resumeSeason = resumeSeasonNo > 0
         ? seasons.find((season) => Number(season.seasonNo) === resumeSeasonNo)
-        : null;
+        : (resumeSeasonTitle
+            ? seasons.find((season) => normalizeModalTitleForMatch(season.seasonTitle) === normalizeModalTitleForMatch(resumeSeasonTitle))
+            : null);
     let selectedSeasonNo = Number(resumeSeason?.seasonNo ?? defaultSeason?.seasonNo ?? 1);
+    if (normalizeTmdbId(id) === '71446' && seasons.some((season) => /^part\s+\d+$/i.test(String(season.seasonTitle || '')))) {
+        const providerEpisodeMatch = String(continueEntry?.episodeId || '').match(/s(\d+)e(\d+)/i);
+        const providerSeasonNo = providerEpisodeMatch ? Number(providerEpisodeMatch[1]) : 0;
+        const providerEpisodeNo = providerEpisodeMatch ? Number(providerEpisodeMatch[2]) : 0;
+        const partNo = providerSeasonNo === 3
+            ? 5
+            : (providerSeasonNo === 2
+                ? (providerEpisodeNo > 8 ? 4 : 3)
+                : (providerSeasonNo === 1
+                    ? (providerEpisodeNo > 13 ? 2 : 1)
+                    : resumeSeasonNo));
+        if (seasons.some((season) => Number(season.seasonNo) === partNo)) selectedSeasonNo = partNo;
+    }
     let selectedSeasonUid = String(resumeSeason?._uid || defaultSeason?._uid || '');
 
     const findModalSeason = (uid, seasonNo) => {
@@ -4415,7 +4584,7 @@ function initModalTvEpisodes(movie, id, type, provider = '') {
     let savedModalUi = {};
     try {
         savedModalUi = JSON.parse(localStorage.getItem(modalUiKey) || '{}') || {};
-        if (!resumeSeasonNo && savedModalUi.seasonNo) {
+        if (!resumeSeason && savedModalUi.seasonNo) {
             const savedSeason = findModalSeason(savedModalUi.seasonUid, savedModalUi.seasonNo);
             if (savedSeason) {
                 selectedSeasonNo = Number(savedSeason.seasonNo);
@@ -4424,6 +4593,26 @@ function initModalTvEpisodes(movie, id, type, provider = '') {
         }
         descendingEpisodes = savedModalUi.descending === true;
     } catch (_) {}
+    // A prior modal selection can contain the old standard-season index.
+    // For grouped Money Heist episodes, the provider episode id is canonical.
+    if (normalizeTmdbId(id) === '71446' &&
+        seasons.some((season) => /^part\s+\d+$/i.test(String(season.seasonTitle || '')))) {
+        const providerEpisodeMatch = String(continueEntry?.episodeId || '').match(/s(\d+)e(\d+)/i);
+        if (providerEpisodeMatch) {
+            const providerSeasonNo = Number(providerEpisodeMatch[1]);
+            const providerEpisodeNo = Number(providerEpisodeMatch[2]);
+            const canonicalPart = providerSeasonNo === 3
+                ? 5
+                : (providerSeasonNo === 2
+                    ? (providerEpisodeNo > 8 ? 4 : 3)
+                    : (providerSeasonNo === 1 && providerEpisodeNo > 13 ? 2 : 1));
+            const canonicalSeason = seasons.find((season) => Number(season.seasonNo) === canonicalPart);
+            if (canonicalSeason) {
+                selectedSeasonNo = canonicalPart;
+                selectedSeasonUid = String(canonicalSeason._uid || '');
+            }
+        }
+    }
     const saveModalUi = (extra = {}) => {
         try {
             localStorage.setItem(modalUiKey, JSON.stringify({
@@ -4580,13 +4769,51 @@ const renderSeason = (seasonNoValue, uid) => {
             .map((ep) => Number(ep.episodeNo))
             .filter((ep) => ep > 0);
         const latestAvailableEpisode = Math.max(0, ...availableEpisodeNumbers);
+        const isGroupedEpisodeSet = season._isEpisodeGroup === true;
+        const latestGroupedSource = isGroupedEpisodeSet
+            ? seasons
+                .flatMap((part) => part.episodes || [])
+                .filter((ep) => ep._providerAvailable !== false)
+                .map((ep) => ({
+                    season: Number(ep._sourceSeason || 0),
+                    episode: Number(ep._sourceEpisode || 0),
+                }))
+                .filter((value) => value.season > 0 && value.episode > 0)
+                .sort((a, b) => b.season - a.season || b.episode - a.episode)[0]
+            : null;
+        // For normal shows, calculate the latest released episode across the
+        // entire series, not just the currently selected season. Otherwise
+        // every season's final episode receives a New badge.
+        const latestSeriesSource = !isGroupedEpisodeSet
+            ? seasons
+                .flatMap((entry) => (entry.episodes || [])
+                    .filter((ep) => ep._providerAvailable !== false)
+                    .map((ep) => ({
+                        season: Number(entry.seasonNo || 0),
+                        episode: Number(ep.episodeNo || 0),
+                    })))
+                .filter((value) => value.season > 0 && value.episode > 0)
+                .sort((a, b) => b.season - a.season || b.episode - a.episode)[0]
+            : null;
         list.__episodeContext = { season, latestAvailableEpisode };
         list.innerHTML = episodesToRender.map((ep, idx) => {
             const episodeNo = Number(ep.episodeNo || rangeStart + idx + 1);
             const modalPlaybackProvider = String(
                 selectedProvider !== 'tmdb' ? selectedProvider : (provider || 'play4u'),
             ).trim().toLowerCase();
-            const isProviderUnavailable = modalPlaybackProvider === 'play4u' && ep._providerAvailable === false;
+            // Play4u's own catalog is authoritative here. TMDB air dates can
+            // lag or be incorrect for newly indexed episodes, so they must
+            // never independently mark an episode as unreleased.
+            const isProviderUnavailable = modalPlaybackProvider === 'play4u' &&
+                ep._providerAvailable === false;
+            const isLatestReleasedEpisode = modalPlaybackProvider === 'play4u' &&
+                season._providerAvailabilityResolved === true &&
+                ep._providerAvailable !== false &&
+                (isGroupedEpisodeSet
+                    ? Number(ep._sourceSeason || 0) === latestGroupedSource?.season &&
+                        Number(ep._sourceEpisode || 0) === latestGroupedSource?.episode
+                    : Number(season.seasonNo || 0) === latestSeriesSource?.season &&
+                        episodeNo === latestSeriesSource?.episode);
             const episodeId = String(ep.id || ep.episodeId || '').trim();
             const absoluteEpisodeNo = getModalEpisodeAbsoluteNo(seasons, season.seasonNo, episodeNo);
             const activeProviderRaw = selectedProvider === 'tmdb' ? provider : selectedProvider;
@@ -4600,25 +4827,49 @@ const renderSeason = (seasonNoValue, uid) => {
                 seasonNo: season.seasonNo,
                 episodeNo,
                 absoluteEpisodeNo,
+                seasonTitle: season.seasonTitle,
             });
             const progressInfo = getBestModalEpisodeProgress(state.progress, keys);
             const percent = Math.max(0, Math.min(100, Number(progressInfo.percent || 0)));
             const isWatched = keys.some((key) => state.watched.has(key)) || percent >= 99.5;
-            const isCurrentlyWatching = !isWatched && isModalCurrentlyWatchingEpisode(continueEntry, season.seasonNo, episodeNo, progressInfo);
-            const title = getModalEpisodeTitle(ep, episodeNo);
+            const isCurrentlyWatching = !isWatched && isModalCurrentlyWatchingEpisode(
+                continueEntry, season.seasonNo, episodeNo, progressInfo, season.seasonTitle
+            );
+            const cachedSeasonDetails = modalSeasonEpisodeDetailCache.get(
+                getModalSeasonCacheKey(id, season.seasonNo)
+            );
+            const hydratedEpisode = extractModalSeasonEpisodes(cachedSeasonDetails, season.seasonNo)
+                .find((entry) => getModalEpisodeNumber(entry, 0) === episodeNo);
+            const title = hydratedEpisode
+                ? getModalEpisodeTitle({ title: hydratedEpisode.name || hydratedEpisode.title }, episodeNo)
+                : getModalEpisodeTitle(ep, episodeNo);
             const desc = String(ep.description || ep.overview || ep.summary || '').trim();
             const thumb = getModalEpisodeImage(ep, season.seasonImage || modalFallbackImage);
             const resumeTime = getModalResumeTime(progressInfo);
             const safeSeasonTitle = Number(season.seasonNo) > 0
-                ? `Season ${season.seasonNo}`
+                ? (season._isEpisodeGroup
+                    ? (String(season.seasonTitle || '').trim() || `Part ${season.seasonNo}`)
+                    : `Season ${season.seasonNo}`)
                 : (String(season.seasonTitle || '').trim() || 'Specials');
 
             const params = new URLSearchParams();
+            const providerRouteId = String(ep.providerEpisodeId || ep.providerUrl || '');
+            const providerRouteMatch = providerRouteId.match(/\/s-0*(\d+)\/ep-0*(\d+)/i);
+            const routeSeasonNo = season._isEpisodeGroup
+                ? Number(season.seasonNo)
+                : providerRouteMatch
+                ? Number(providerRouteMatch[1])
+                : (ep._sourceSeason > 0 ? ep._sourceSeason : season.seasonNo);
+            const routeEpisodeNo = season._isEpisodeGroup
+                ? episodeNo
+                : providerRouteMatch
+                ? Number(providerRouteMatch[2])
+                : (ep._sourceEpisode > 0 ? ep._sourceEpisode : episodeNo);
             params.set('id', String(id || ''));
             params.set('type', 'tv');
             params.set('apiSource', String(apiSource || ''));
-            params.set('season', String(season.seasonNo));
-            params.set('episode', String(episodeNo));
+            params.set('season', String(routeSeasonNo));
+            params.set('episode', String(routeEpisodeNo));
             params.set('resume', '0');
             params.set('t', String(resumeTime));
             if (activeProvider && selectedProvider !== 'tmdb') {
@@ -4631,8 +4882,22 @@ const renderSeason = (seasonNoValue, uid) => {
             }
             params.set('seasonTitle', safeSeasonTitle);
             if (season.seasonKey) params.set('seasonKey', season.seasonKey);
-            if (episodeId) params.set('episodeId', episodeId);
-            if (absoluteEpisodeNo > 0) params.set('absoluteEpisode', String(absoluteEpisodeNo));
+            // Play4u requires its provider episode URL/ID to resolve the
+            // correct stream. Falling back to the TMDB-style id
+            // (e.g. 66732-s1e4) can silently resolve to episode 1.
+            const playbackEpisodeId = String(
+                ep.providerEpisodeId ||
+                ep.providerUrl ||
+                (season._isEpisodeGroup ? '' : episodeId) ||
+                ''
+            ).trim();
+            if (playbackEpisodeId) params.set('episodeId', playbackEpisodeId);
+            // Grouped TV Parts already have provider-local season/episode
+            // coordinates. Passing the cumulative absolute number makes the
+            // player resolve the click against the saved episode instead.
+            if (absoluteEpisodeNo > 0 && !season._isEpisodeGroup) {
+                params.set('absoluteEpisode', String(absoluteEpisodeNo));
+            }
 
             return `
                 <button type="button"
@@ -4642,6 +4907,7 @@ const renderSeason = (seasonNoValue, uid) => {
                     <div class="modal-episode-thumb ${thumb ? '' : 'no-thumb'}">
                         ${thumb ? `<img src="${escapeModalHtml(thumb)}" alt="" loading="lazy"
                              onerror="this.parentElement.classList.add('no-thumb'); this.remove(); this.parentElement.insertAdjacentHTML('beforeend', '<span>${episodeNo}</span>');">` : `<span>${episodeNo}</span>`}
+                        ${isLatestReleasedEpisode ? '<span class="modal-episode-new-badge">New</span>' : ''}
                     </div>
                     <div class="modal-episode-copy">
                         <div class="modal-episode-row">
@@ -4692,6 +4958,12 @@ const renderSeason = (seasonNoValue, uid) => {
                     showModalUnreleasedEpisode(currentSeason.seasonNo, episodeNo, context.latestAvailableEpisode || latestAvailableEpisode, getModalEpisodeImage(ep, currentSeason.seasonImage || modalFallbackImage));
                     return;
                 }
+                try {
+                    sessionStorage.setItem('streamverse_playback_return', JSON.stringify({
+                        url: window.location.href,
+                        savedAt: Date.now(),
+                    }));
+                } catch (_) {}
                 window.location.assign(url);
             });
             list.__episodeNavigationBound = true;
@@ -4700,7 +4972,12 @@ const renderSeason = (seasonNoValue, uid) => {
         const namespace = window.StreamVerseStorage.namespace(movie);
         const hasTmdbIdentity = namespace === 'tmdb' || (namespace === 'legacy' &&
             season.episodes.some(ep => String(ep.id || '') === `${id}-s${season.seasonNo}e${ep.episodeNo}`));
-        if (selectedProvider === 'tmdb' && hasTmdbIdentity && !season._modalHydrated && !season._modalHydrating) {
+        const shouldHydrateTmdbEpisodes =
+            selectedProvider === 'tmdb' ||
+            String(selectedProvider || '').toLowerCase() === 'play4u';
+        const numericTmdbId = /^\d+$/.test(String(id || '').trim());
+        if (shouldHydrateTmdbEpisodes && (hasTmdbIdentity || numericTmdbId) &&
+            !season._modalHydrated && !season._modalHydrating) {
             season._modalHydrating = true;
             hydrateModalSeasonEpisodeDetails(id, season).then((changed) => {
                 season._modalHydrating = false;
@@ -4721,12 +4998,11 @@ rebuildSeasonMenu();
     fetchModalHdstreamBonusSeason(movie, id).then((bonusSeasons) => {
         const list = Array.isArray(bonusSeasons) ? bonusSeasons : (bonusSeasons ? [bonusSeasons] : []);
         if (!list.length) return;
-        const hasSeasonZero = seasons.some((season) => Number(season.seasonNo) === 0);
         const existingNames = new Set(seasons.map((season) => String(season.seasonTitle || '').trim().toLowerCase()));
         let added = false;
         list.forEach((bonusSeason) => {
             const name = String(bonusSeason?.seasonTitle || '').trim().toLowerCase();
-            if (hasSeasonZero || existingNames.has(name)) return;
+            if (existingNames.has(name)) return;
             seasons.push(bonusSeason);
             existingNames.add(name);
             added = true;
@@ -4734,6 +5010,12 @@ rebuildSeasonMenu();
         if (added) {
             seasons.sort((a, b) => Number(a.seasonNo) - Number(b.seasonNo));
             rebuildSeasonMenu();
+            if (resumeSeasonTitle && normalizeTmdbId(id) !== '71446') {
+                const resumed = seasons.find((season) =>
+                    normalizeModalTitleForMatch(season.seasonTitle) === normalizeModalTitleForMatch(resumeSeasonTitle)
+                );
+                if (resumed) renderSeason(resumed.seasonNo, resumed._uid);
+            }
         }
     }).catch(() => {});
 
@@ -4800,6 +5082,19 @@ if (!seasons.length) {
     });
 
     syncProviderSelection();
+    if (normalizeTmdbId(id) === '71446' && continueEntry?.episodeId) {
+        const match = String(continueEntry.episodeId).match(/s(\d+)e(\d+)/i);
+        if (match) {
+            const ps = Number(match[1]);
+            const pe = Number(match[2]);
+            const part = ps === 3 ? 5 : (ps === 2 ? (pe > 8 ? 4 : 3) : (ps === 1 && pe > 13 ? 2 : 1));
+            const canonical = seasons.find((s) => Number(s.seasonNo) === part);
+            if (canonical) {
+                selectedSeasonNo = part;
+                selectedSeasonUid = String(canonical._uid || '');
+            }
+        }
+    }
     renderSeason(selectedSeasonNo);
 
     // The details payload can contain only TMDB's episode metadata.  When the
@@ -4856,6 +5151,7 @@ if (!seasons.length) {
                     );
                     return {
                         ...tmdbSeason,
+                        _providerAvailabilityResolved: true,
                         seasonKey: providerSeason?.seasonKey || tmdbSeason.seasonKey,
                         episodes: (tmdbSeason.episodes || []).map((tmdbEpisode) => {
                             const episodeNo = Number(tmdbEpisode.episodeNo);
@@ -4865,15 +5161,22 @@ if (!seasons.length) {
                             }
                             const providerTitle = String(providerEpisode.title || providerEpisode.name || '').trim();
                             const genericProviderTitle = /^(?:episode|ep\.?)\s*\d+$/i.test(providerTitle);
+                            const isGroupedPart = tmdbSeason._isEpisodeGroup === true;
                             return {
                                 ...tmdbEpisode,
-                                ...providerEpisode,
+                                ...(isGroupedPart ? {
+                                    providerEpisodeId: providerEpisode.id || providerEpisode.episodeId || providerEpisode.url,
+                                    providerUrl: providerEpisode.url || providerEpisode.id,
+                                } : providerEpisode),
                                 _providerAvailable: true,
-                                ...(genericProviderTitle ? {
+                                ...(!isGroupedPart && genericProviderTitle ? {
                                     title: tmdbEpisode.title || tmdbEpisode.name,
                                     name: tmdbEpisode.name || tmdbEpisode.title,
                                 } : {}),
-                                image: tmdbEpisode.image || tmdbEpisode.still_path || providerEpisode.image,
+                                image: tmdbEpisode._tmdbGroupImage ||
+                                    tmdbEpisode.image ||
+                                    tmdbEpisode.still_path ||
+                                    providerEpisode.image,
                                 overview: tmdbEpisode.overview || tmdbEpisode.description || providerEpisode.overview,
                             };
                         }),
@@ -6238,7 +6541,11 @@ async function fetchPlay4uLatest(page = 1, append = false, signal = null, retry 
     try {
         const base = BASE_URL.replace('/meta/tmdb', '/movies/play4u');
         const cacheBust = retry > 0 ? `&retry=${retry}` : '';
-        const data = await fetchJsonWithFallback(`${base}/latest?page=${page}${cacheBust}`, API_TIMEOUT_MS, signal);
+        // The public fallback host does not expose the Play4u movie feed
+        // consistently (it can return its runtime source instead of JSON).
+        // Keep this catalog request on the configured StreamVerse API and
+        // allow the production route a little longer to wake up.
+        const data = await fetchJson(`${base}/latest?page=${page}${cacheBust}`, Math.max(API_TIMEOUT_MS, 15000), signal);
         const items = Array.isArray(data?.results)
             ? data.results
             : (Array.isArray(data?.data?.results) ? data.data.results : []);
@@ -7100,13 +7407,13 @@ async function openDetails(id, type, provider = '', seedItem = null, focusSimila
     
     movieModal.classList.add('active');
     document.body.classList.add('modal-open');
-    if (focusSimilar) {
-        const modalScrollBody = document.getElementById('modal-body');
-        if (modalScrollBody) modalScrollBody.scrollTop = 0;
-    }
+    // Every newly opened title starts at the top of its own details. Do not
+    // inherit the previous modal's scroll position (especially from Similar
+    // Finds or an episode list).
+    const modalScrollBody = document.getElementById('modal-body');
+    if (modalScrollBody) modalScrollBody.scrollTop = 0;
     const requestId = ++activeModalRequestId;
     const centerSimilarFinds = () => {
-        if (!focusSimilar) return;
         let attempts = 0;
         const centerWhenReady = () => {
             const content = movieModal.querySelector('.modal-content');
@@ -7117,9 +7424,17 @@ async function openDetails(id, type, provider = '', seedItem = null, focusSimila
                 return;
             }
             if (!content || !body || !similar) return;
-            // A similar-card navigation should reopen the new title at the top
-            // of its details, rather than inheriting the old modal's scroll.
-            body.scrollTo({ top: 0, behavior: 'smooth' });
+            // TV shows with saved progress should reopen at the currently
+            // watching episode. Movies and TV shows without one always start
+            // at the top.
+            const currentEpisode = String(type || '').toLowerCase() === 'tv'
+                ? body.querySelector('.modal-episode-item.currently-watching')
+                : null;
+            if (currentEpisode) {
+                currentEpisode.scrollIntoView({ block: 'center', behavior: 'instant' });
+            } else {
+                body.scrollTo({ top: 0, behavior: 'instant' });
+            }
         };
         requestAnimationFrame(centerWhenReady);
     };

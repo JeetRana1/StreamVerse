@@ -37,7 +37,7 @@
     <link rel="apple-touch-icon" href="logo.png">
 </head>
 
-<body>
+<body class="homepage-page">
     
     <header id="main-header">
         <div class="container container-header">
@@ -70,6 +70,9 @@
                     <i class="fa-solid fa-user-group"></i>
                     <span>Watch Together</span>
                 </button>
+                <span class="active-users-counter" id="active-users-counter" title="Users currently online">
+                    <i class="fa-solid fa-user-group"></i> <b>1</b> online
+                </span>
                 <button type="button" class="updates-header-btn" id="updates-header-btn" title="What's new" aria-label="What's new"><i class="fa-solid fa-bullhorn"></i></button>
                 <div class="search-bar" id="search-container">
                     <input type="text" id="search-input" placeholder="Search movies, TV shows...">
@@ -96,6 +99,7 @@
                 <li><a href="anime.html"><i class="fa-solid fa-clapperboard"></i> Anime</a></li>
                 <li><a href="manga.html"><i class="fa-solid fa-book-open"></i> Manga</a></li>
                 <li><a href="add-to-list.html"><i class="fa-solid fa-bookmark"></i> My List</a></li>
+                <li><a href="settings.html"><i class="fa-solid fa-gear"></i> Settings</a></li>
             </ul>
         </div>
 
@@ -118,22 +122,26 @@
             <button type="button" class="updates-modal-close" id="updates-modal-close" aria-label="Close updates"><i class="fa-solid fa-xmark"></i></button>
             <span class="updates-kicker"><i class="fa-solid fa-sparkles"></i> STREAMVERSE / RELEASES</span>
             <h2 id="updates-title">StreamVerse Patch Notes</h2>
-            <div class="updates-meta"><span class="updates-version">v1.9.1</span><time datetime="2026-12-16">December 16, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
+            <div class="updates-meta"><span class="updates-version">v1.10.0</span><time datetime="2026-12-21">December 21, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
             <div class="updates-status"><span></span> SYSTEM UPDATE <strong>READY</strong></div>
             <ul>
-                <li><i class="fa-solid fa-list"></i><span>Episode lists now stay complete while playback details remain reliable.</span></li>
-                <li><i class="fa-solid fa-clock"></i><span>Unreleased episodes clearly show their availability status.</span></li>
-                <li><i class="fa-solid fa-ticket"></i><span>Added a new episode ticket for unavailable episodes and playback issues.</span></li>
-                <li><i class="fa-solid fa-forward"></i><span>Latest-episode actions now open the exact episode.</span></li>
-                <li><i class="fa-solid fa-volume-high"></i><span>Improved first-load Hindi audio selection.</span></li>
-                <li><i class="fa-solid fa-layer-group"></i><span>Episode ranges and selected seasons are remembered more reliably.</span></li>
-                <li><i class="fa-solid fa-image"></i><span>Improved TMDB artwork, posters, and episode metadata.</span></li>
-                <li><i class="fa-solid fa-mobile-screen-button"></i><span>Refined responsive layouts for phones and landscape screens.</span></li>
+                <li><i class="fa-solid fa-users"></i><span>Added a live online-user counter with instant leave detection and animated count changes.</span></li>
+                <li><i class="fa-solid fa-play"></i><span>Episode switching now stays on the exact selected episode without falling back to saved history.</span></li>
+                <li><i class="fa-solid fa-clock-rotate-left"></i><span>Continue Watching now reliably highlights the active episode when returning home.</span></li>
+                <li><i class="fa-solid fa-layer-group"></i><span>Player season names now match the homepage, with accurate unreleased and New badges.</span></li>
+                <li><i class="fa-solid fa-volume-high"></i><span>Improved Play4u audio loading, audio-track persistence, and default playback loudness.</span></li>
+                <li><i class="fa-solid fa-arrows-to-circle"></i><span>Improved long-playback seeking and HLS recovery to prevent unexpected jumps.</span></li>
+                <li><i class="fa-solid fa-trash-can"></i><span>Anime Continue Watching now supports clear, select, clear all, and cancel controls.</span></li>
+                <li><i class="fa-solid fa-window-maximize"></i><span>Modals now open at the top, or directly at the active TV episode when progress exists.</span></li>
             </ul>
             <div class="updates-history" id="updates-history" hidden>
                 <article><strong>v1.8.2</strong><time>December 7, 2026</time><p>Playback stability, progress memory, mobile episode controls, improved artwork, and faster title loading.</p></article>
                 <article><strong>v1.8.1</strong><time>November 28, 2026</time><p>Improved source switching, episode navigation, subtitle handling, and modal performance.</p></article>
             </div>
+            <figure class="updates-showcase">
+                <img src="background/StreamVerse_Full_Feature_Showcase_60FPS_HQ.gif" alt="StreamVerse interface styles and new settings showcase" loading="lazy">
+                <figcaption>New settings and interface styles</figcaption>
+            </figure>
         </div>
     </div>
 
@@ -305,7 +313,7 @@
     <script src="/config.js"></script>
     <script src="preferences.js"></script>
     <script src="play4u-quality.js"></script>
-    <script src="script.js?v=3.47"></script>
+    <script src="script.js?v=4.03"></script>
     
 </body>
 

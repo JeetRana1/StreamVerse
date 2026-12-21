@@ -54,6 +54,66 @@
             margin: 0;
             opacity: 1;
         }
+        html[data-interface-style="ticket"] body { background:#0f0f0e; color:#eeeae1; }
+        html[data-interface-style="ticket"] .watchlist-container { padding-top:140px; }
+        html[data-interface-style="ticket"] .watchlist-heading { border-bottom:1px solid #39372e; padding-bottom:20px; }
+        html[data-interface-style="ticket"] .watchlist-heading .section-title { font-family:monospace; }
+        html[data-interface-style="ticket"] .watchlist-back-btn {
+            border-color:rgba(250,204,21,.48); border-radius:4px; background:#24221b; color:#fde047; font-family:monospace;
+        }
+        html[data-interface-style="ticket"] .watchlist-back-btn:hover { border-color:#fde047; background:#302d21; }
+        html[data-interface-style="ticket"] #watchlist-grid .movie-card {
+            border-color:rgba(250,204,21,.42); border-radius:6px; background:#171717; box-shadow:0 12px 28px rgba(0,0,0,.42);
+        }
+        html[data-interface-style="ticket"] #watchlist-grid .movie-card:hover { border-color:#fde047; }
+        html[data-interface-style="ticket"] #watchlist-grid .movie-card-title { font-family:monospace; }
+        html[data-interface-style="ticket"] #watchlist-grid .movie-card-info {
+            opacity:0;
+            transform:translateY(20px);
+            background:linear-gradient(to top,rgba(12,12,11,.99),rgba(24,23,19,.88) 62%,transparent) !important;
+            transition:opacity .25s ease, transform .25s ease;
+        }
+        html[data-interface-style="ticket"] #watchlist-grid .movie-card:hover .movie-card-info {
+            opacity:1;
+            transform:translateY(0);
+        }
+        html[data-interface-style="ticket"] #watchlist-grid .movie-card-info .movie-card-meta {
+            display:flex;
+            align-items:center;
+            gap:6px;
+        }
+        html[data-interface-style="ticket"] #watchlist-grid .movie-card-info .movie-card-meta > span {
+            display:inline-flex;
+            align-items:center;
+            gap:4px;
+            min-height:24px;
+            box-sizing:border-box;
+            padding:0 8px;
+            border:1px solid rgba(250,204,21,.58);
+            border-radius:3px;
+            background:#24221b;
+            color:#fde68a;
+            font-family:monospace;
+            font-size:.68rem;
+            line-height:1;
+        }
+        html[data-interface-style="ticket"] #watchlist-grid .movie-card-info .movie-card-meta .rating {
+            color:#fde047;
+        }
+        html[data-interface-style="ticket"] #watchlist-grid .quality-badge,
+        html[data-interface-style="ticket"] #watchlist-grid .watchlist-type-badge {
+            border-radius:3px; background:#24221b; border-color:rgba(250,204,21,.58); color:#fde68a; box-shadow:none;
+        }
+        html[data-interface-style="ticket"] #watchlist-grid .watchlist-type-badge i { color:#fde047; }
+        html[data-interface-style="ticket"] .empty-watchlist {
+            border:1px dashed rgba(250,204,21,.52); border-radius:6px; background:#171717; color:#aaa79d;
+        }
+        html[data-interface-style="ticket"] .empty-watchlist h2 { font-family:monospace; color:#eeeae1; }
+        html[data-interface-style="ticket"] .empty-watchlist .browse-watch-btn { border-radius:4px; font-family:monospace; }
+        html[data-interface-style="ticket"] .search-bar { border-radius:4px; border-color:rgba(250,204,21,.42); background:#171717; box-shadow:none; backdrop-filter:none; }
+        html[data-interface-style="ticket"] .search-bar input { background:transparent !important; color:#eeeae1; }
+        html[data-interface-style="ticket"] .search-bar input::placeholder { color:#8f8b80; }
+        html[data-interface-style="ticket"] .search-bar button { border:0; border-radius:3px; background:transparent; color:#fde047; }
     </style>
 </head>
 

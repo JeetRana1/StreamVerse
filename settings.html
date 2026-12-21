@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Settings | StreamVerse</title>
+    <link rel="icon" href="logo.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        :root { color-scheme: dark; }
+        body.settings-page { min-height:100vh; margin:0; background:#0d0e0e; color:#f1eee7; font-family:inherit; }
+        .settings-shell { width:min(1280px,calc(100% - 48px)); min-height:100vh; box-sizing:border-box; display:flex; align-items:center; justify-content:center; margin:0 auto; padding:42px 0; }
+        .settings-ticket { width:100%; overflow:hidden; border:1px solid #383838; border-radius:8px; background:#171717; box-shadow:0 24px 80px #0009; }
+        .settings-ticket-top { display:flex; justify-content:space-between; align-items:center; padding:14px 22px; border-bottom:1px solid #333; color:#eee; font:700 11px monospace; letter-spacing:1px; }
+        .settings-ticket-top .accent { color:#e50914; }
+        .settings-layout { display:grid; grid-template-columns:220px 1fr; min-height:580px; }
+        .settings-sidebar { padding:24px 14px; border-right:1px solid #333; background:#121313; }
+        .settings-sidebar h1 { margin:0 10px 22px; font-size:1.5rem; letter-spacing:-.04em; }
+        .settings-sidebar p { margin:0 10px 24px; color:#888; font:11px monospace; line-height:1.5; }
+        .settings-nav { display:grid; gap:7px; }
+        .settings-nav button { display:flex; align-items:center; gap:11px; width:100%; padding:12px 13px; border:1px solid transparent; border-radius:5px; background:transparent; color:#999; text-align:left; font:600 13px inherit; cursor:pointer; }
+        .settings-nav button:hover,.settings-nav button.active { border-color:rgba(250,204,21,.35); background:#24221b; color:#fde047; }
+        .settings-content { min-width:0; display:flex; flex-direction:column; padding:42px 46px 38px; }
+        .settings-content-header { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding-bottom:24px; border-bottom:1px solid #333; }
+        .settings-content-header h2 { margin:0 0 7px; font-size:2rem; letter-spacing:-.05em; }
+        .settings-content-header p { margin:0; color:#999; font-size:14px; }
+        .settings-status { display:flex; align-items:center; gap:8px; color:#d9c17c; font:10px monospace; letter-spacing:1px; }
+        .settings-status i { color:#d9c17c; font-size:7px; }
+        .settings-panel { width:100%; max-width:1000px; margin-top:28px; }
+        .settings-option { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:32px; padding:22px 0; border-bottom:1px solid rgba(255,255,255,.08); }
+        .settings-option h3 { margin:0 0 6px; font-size:15px; }
+        .settings-option p { margin:0; color:#999; font-size:13px; line-height:1.5; }
+        .style-switch { position:relative; display:flex; flex:0 0 auto; padding:4px; border:1px solid #444; border-radius:6px; background:#101111; white-space:nowrap; isolation:isolate; overflow:hidden; }
+        .style-switch::before { content:""; position:absolute; z-index:-1; top:4px; bottom:4px; left:4px; width:calc(50% - 4px); border-radius:4px; background:#eeeae1; box-shadow:0 2px 8px rgba(0,0,0,.2); transition:transform .42s cubic-bezier(.22,.8,.25,1), background .35s ease, border-radius .35s ease; }
+        .style-switch button { position:relative; z-index:1; min-width:108px; padding:10px 13px; border:0; border-radius:4px; background:transparent; color:#999; font:700 12px inherit; cursor:pointer; transition:color .25s ease; }
+        .style-switch button.active { background:transparent; color:#171717; }
+        .settings-note { width:100%; box-sizing:border-box; margin-top:26px; padding:15px 17px; border:1px solid #393427; border-radius:5px; background:#24221b; color:#d9c17c; font-size:12px; line-height:1.5; }
+        .settings-actions { display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-top:auto; padding-top:34px; }
+        .settings-save, .settings-back { display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:38px; box-sizing:border-box; padding:10px 14px; border:1px solid #4a4638; border-radius:4px; background:#24221b; color:#d9c17c; font:700 11px monospace; letter-spacing:.25px; text-decoration:none; transition:border-color .2s ease, background .2s ease, color .2s ease, transform .2s ease; }
+        .settings-save { border-color:#eabf22; background:#fde047; color:#211e12; cursor:pointer; }
+        .settings-save:hover { border-color:#fff08a; background:#fff176; transform:translateY(-2px); }
+        .settings-back { margin-top:0; }
+        .settings-back:hover { border-color:#fde047; background:#302d21; color:#fde047; transform:translateX(-2px); }
+        .settings-back i { font-size:11px; }
+        /* Normal mode follows the glassy Welcome Back login card. */
+        html[data-interface-style="normal"] body.settings-page { background:#101119; color:#f8f7ff; font-family:"DM Sans",system-ui,sans-serif; }
+        html[data-interface-style="normal"] body.settings-page::before { background:radial-gradient(700px 420px at -5% -8%,rgba(255,76,76,.16),transparent 62%),radial-gradient(650px 480px at 105% 110%,rgba(255,76,76,.13),transparent 60%); }
+        html[data-interface-style="normal"] .settings-ticket { border-color:rgba(255,255,255,.2); border-radius:25px; background:rgba(10,11,15,.78); box-shadow:0 26px 80px rgba(0,0,0,.66),inset 0 1px rgba(255,255,255,.14); backdrop-filter:blur(24px); }
+        html[data-interface-style="normal"] .settings-ticket-top { border-color:rgba(255,255,255,.14); color:rgba(245,244,255,.72); font-family:"DM Sans",system-ui,sans-serif; }
+        html[data-interface-style="normal"] .settings-ticket-top .accent { color:#ff645d; }
+        html[data-interface-style="normal"] .settings-sidebar { border-color:rgba(255,255,255,.14); background:rgba(255,255,255,.025); }
+        html[data-interface-style="normal"] .settings-sidebar h1,
+        html[data-interface-style="normal"] .settings-content-header h2 { font-family:"Space Grotesk",sans-serif; font-weight:500; letter-spacing:-.06em; }
+        html[data-interface-style="normal"] .settings-sidebar p,
+        html[data-interface-style="normal"] .settings-content-header p,
+        html[data-interface-style="normal"] .settings-option p { color:rgba(245,244,255,.68); }
+        html[data-interface-style="normal"] .settings-sidebar h1,
+        html[data-interface-style="normal"] .settings-content-header h2,
+        html[data-interface-style="normal"] .settings-option h3 { color:#fff; }
+        html[data-interface-style="normal"] .settings-sidebar p,
+        html[data-interface-style="normal"] .settings-content-header p,
+        html[data-interface-style="normal"] .settings-option p { color:rgba(248,247,255,.82); }
+        html[data-interface-style="normal"] .settings-nav button { color:rgba(245,244,255,.68); }
+        html[data-interface-style="normal"] .settings-nav button:hover,
+        html[data-interface-style="normal"] .settings-nav button.active { border-color:rgba(255,100,93,.55); background:rgba(255,100,93,.13); color:#ffaaa5; }
+        html[data-interface-style="normal"] .settings-content-header { border-color:rgba(255,255,255,.16); }
+        html[data-interface-style="normal"] .settings-status { color:#ff645d; }
+        html[data-interface-style="normal"] .settings-status i { color:#ff645d; }
+        html[data-interface-style="normal"] .style-switch { border-color:rgba(255,255,255,.32); border-radius:16px; background:rgba(255,255,255,.08); }
+        html[data-interface-style="normal"] .style-switch::before { border-radius:12px; background:#ff645d; }
+        html[data-interface-style="normal"] .style-switch button { border-radius:12px; color:rgba(245,244,255,.68); font-family:"DM Sans",system-ui,sans-serif; }
+        html[data-interface-style="normal"] .style-switch button.active { color:#241012; }
+        html[data-interface-style="normal"] .settings-note { border-color:rgba(255,100,93,.28); border-radius:16px; background:rgba(255,100,93,.1); color:#ffaaa5; }
+        html[data-interface-style="normal"] .settings-save { border-color:rgba(255,100,93,.78); background:rgba(255,100,93,.06); color:#ffaaa5; box-shadow:inset 0 1px rgba(255,255,255,.05); }
+        html[data-interface-style="normal"] .settings-save:hover { border-color:#ff645d; background:rgba(255,100,93,.18); color:#fff; }
+        html[data-interface-style="normal"] .settings-back { border-color:rgba(255,255,255,.23); border-radius:16px; background:rgba(255,255,255,.055); color:rgba(245,244,255,.78); font-family:"DM Sans",system-ui,sans-serif; }
+        html[data-interface-style="normal"] .settings-back:hover { border-color:#ff645d; background:rgba(255,100,93,.13); color:#ffaaa5; }
+        html[data-interface-style="ticket"] .style-switch::before { transform:translateX(100%); background:#eeeae1; }
+        html[data-interface-style="normal"] .settings-actions .settings-back { font-family:"DM Sans",system-ui,sans-serif; }
+        @media(max-width:700px) {
+            .settings-shell { width:min(100% - 20px,560px); min-height:100vh; padding:20px 0; }
+            .settings-layout { grid-template-columns:1fr; }
+            .settings-sidebar { border-right:0; border-bottom:1px solid #333; padding:18px 14px; }
+            .settings-sidebar h1 { margin-bottom:8px; }
+            .settings-sidebar p { margin-bottom:14px; }
+            .settings-nav { display:flex; overflow:auto; }
+            .settings-nav button { min-width:max-content; }
+            .settings-content { padding:25px 20px; }
+            .settings-content-header { display:block; }
+            .settings-status { margin-top:16px; }
+            .settings-option { display:flex; align-items:flex-start; flex-direction:column; gap:16px; }
+            .style-switch { width:100%; }
+            .style-switch button { flex:1; }
+        }
+    </style>
+</head>
+<body class="settings-page">
+    <main class="settings-shell">
+        <section class="settings-ticket">
+            <div class="settings-ticket-top"><span>STREAM<span class="accent">VERSE</span> / SETTINGS</span><span>CONTROL PANEL</span></div>
+            <div class="settings-layout">
+                <aside class="settings-sidebar">
+                    <h1>Settings</h1>
+                    <p>Personalize your StreamVerse experience.</p>
+                    <nav class="settings-nav" aria-label="Settings sections">
+                        <button class="active" type="button"><i class="fa-solid fa-palette"></i> Appearance</button>
+                    </nav>
+                </aside>
+                <section class="settings-content">
+                    <div class="settings-content-header">
+                        <div><h2>Appearance</h2><p>Choose how StreamVerse presents its interface.</p></div>
+                        <div class="settings-status"><i class="fa-solid fa-circle"></i> SYSTEM READY</div>
+                    </div>
+                    <div class="settings-panel">
+                        <div class="settings-option">
+                            <div><h3>Interface style</h3><p>Select the visual language used for panels, notices, and settings.</p></div>
+                            <div class="style-switch" role="group" aria-label="Interface style">
+                                <button type="button" data-style-choice="normal">Normal</button>
+                                <button type="button" class="active" data-style-choice="ticket">Ticket Style</button>
+                            </div>
+                        </div>
+                        <div class="settings-note"><i class="fa-solid fa-circle-info"></i> Ticket Style gives StreamVerse a compact release-ticket look across supported interface panels.</div>
+                    </div>
+                    <div class="settings-actions">
+                        <button class="settings-save" id="settings-save" type="button"><i class="fa-solid fa-check"></i> Save changes</button>
+                        <a class="settings-back" href="/"><i class="fa-solid fa-arrow-left"></i> Return to StreamVerse</a>
+                    </div>
+                </section>
+            </div>
+        </section>
+    </main>
+    <script src="settings.js"></script>
+</body>
+</html>

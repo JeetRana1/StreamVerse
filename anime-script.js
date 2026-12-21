@@ -1,4 +1,8 @@
-﻿// ------------------ API CONFIGURATION -------------------------------------
+﻿// Apply the saved site appearance before rendering anime content.
+document.documentElement.dataset.interfaceStyle =
+    localStorage.getItem('streamverse:interface-style-v2') === 'ticket' ? 'ticket' : 'normal';
+
+// ------------------ API CONFIGURATION -------------------------------------
 const RUNTIME_CONFIG = window.__STREAMVERSE_CONFIG__ || {};
 
 function normalizeMetaApiBase(value, fallback) {
@@ -447,6 +451,7 @@ header.classList.toggle('scrolled', window.scrollY > 50);
 
 // ------------------ INIT --------------------------------------------------
 document.addEventListener('DOMContentLoaded', async () => {
+    startAnimeActiveUsersCounter();
     cacheClearBtn?.addEventListener('click', clearOldAppCache);
     if (location.pathname.endsWith('/anime.html')) {
         initContinueWatchingControls();
@@ -524,6 +529,41 @@ document.addEventListener('DOMContentLoaded', async () => {
 window.addEventListener('resize', () => {
     applyContinueGridLayout();
 });
+
+function startAnimeActiveUsersCounter() {
+    const badge = document.getElementById('active-users-counter');
+    if (!badge || !window.crypto?.randomUUID) return;
+    const id = sessionStorage.getItem('sv_presence_id') || crypto.randomUUID();
+    sessionStorage.setItem('sv_presence_id', id);
+    const beat = async () => {
+        try {
+            const response = await fetch(`${new URL(BASE_URL).origin}/presence/heartbeat`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id }),
+            });
+            const data = await response.json();
+            const count = Number(data.active);
+            if (Number.isFinite(count)) {
+                const value = badge.querySelector('b');
+                const previous = Number(value.textContent) || 0;
+                if (count !== previous) {
+                    badge.classList.remove('users-count-up', 'users-count-down');
+                    void badge.offsetWidth;
+                    badge.classList.add(count > previous ? 'users-count-up' : 'users-count-down');
+                }
+                value.textContent = String(count);
+            }
+        } catch (_) { }
+    };
+    beat();
+    setInterval(beat, 15000);
+    window.addEventListener('pagehide', () => {
+        try {
+            navigator.sendBeacon(endpoint.replace('/heartbeat', '/leave'),
+                new Blob([JSON.stringify({ id })], { type: 'application/json' }));
+        } catch (_) { }
+    }, { once: true });
+}
 
 // ------------------ HELPERS -----------------------------------------------
 async function clearOldAppCache() {
@@ -892,40 +932,43 @@ function removeContinueWatchingEntry(id, type) {
 function initContinueWatchingControls() {
     if (!continueClearToggleBtn || !continueClearConfirmBtn || !continueClearCancelBtn) return;
 
-    continueClearToggleBtn.addEventListener('click', () => {
+    const enterSelectionMode = () => {
         continueSelectionMode = true;
         continueSelectedKeys = new Set();
         loadContinueWatching();
-    });
-
-    continueClearCancelBtn.addEventListener('click', () => {
+    };
+    const cancelSelectionMode = () => {
         continueSelectionMode = false;
         continueSelectedKeys = new Set();
         loadContinueWatching();
-    });
-
-    continueClearConfirmBtn.addEventListener('click', () => {
+    };
+    const clearSelected = () => {
         if (!continueSelectedKeys.size) return;
         const items = getContinueWatchingItems();
         window.StreamVerseStorage.removeTitles(items.filter((item) => continueSelectedKeys.has(getContinueItemKey(item))));
         continueSelectionMode = false;
         continueSelectedKeys = new Set();
         loadContinueWatching();
-    });
+    };
+    const clearAll = () => {
+        const items = getContinueWatchingItems();
+        if (!items.length) return;
+        window.StreamVerseStorage.removeTitles(items);
+        continueSelectionMode = false;
+        continueSelectedKeys = new Set();
+        loadContinueWatching();
+    };
 
-    if (continueClearAllBtn) {
-        continueClearAllBtn.addEventListener('click', () => {
-            window.StreamVerseStorage.removeTitles(getContinueWatchingItems());
-            continueSelectionMode = false;
-            continueSelectedKeys = new Set();
-            loadContinueWatching();
-        });
-    }
+    continueClearToggleBtn.onclick = enterSelectionMode;
+    continueClearCancelBtn.onclick = cancelSelectionMode;
+    continueClearConfirmBtn.onclick = clearSelected;
+    if (continueClearAllBtn) continueClearAllBtn.onclick = clearAll;
 }
 
 function updateContinueWatchingControls(totalCount = 0) {
     if (!continueClearToggleBtn || !continueClearConfirmBtn || !continueClearCancelBtn) return;
 
+    continueWatchingSection?.classList.toggle('continue-selection-active', continueSelectionMode);
     const hasItems = Number(totalCount) > 0;
     continueClearToggleBtn.style.display = hasItems && !continueSelectionMode ? 'inline-flex' : 'none';
     continueClearConfirmBtn.style.display = hasItems && continueSelectionMode ? 'inline-flex' : 'none';

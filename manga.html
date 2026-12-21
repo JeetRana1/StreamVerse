@@ -1232,6 +1232,58 @@
         .reader-stage.fit-width::-webkit-scrollbar-thumb:hover {
             background: linear-gradient(180deg, rgba(255, 255, 255, .58), rgba(210, 220, 255, .3));
         }
+        html[data-interface-style="ticket"] .manga-page { background:#0f0f0e; color:#eeeae1; }
+        html[data-interface-style="ticket"] .manga-spotlight,
+        html[data-interface-style="ticket"] .manga-hero { border-color:#39372e; }
+        html[data-interface-style="ticket"] .manga-spotlight::before,
+        html[data-interface-style="ticket"] .manga-hero::before { background:linear-gradient(180deg,#1d1d1b 0%,#0f0f0e 90%); }
+        html[data-interface-style="ticket"] .manga-spotlight-kicker,
+        html[data-interface-style="ticket"] .manga-kicker { color:#fde047; font-family:monospace; }
+        html[data-interface-style="ticket"] .manga-spotlight-kicker { border-left-color:#fde047; background:#24221b; }
+        html[data-interface-style="ticket"] .manga-kicker::before { background:#fde047; box-shadow:none; }
+        html[data-interface-style="ticket"] .manga-spotlight-poster,
+        html[data-interface-style="ticket"] .manga-poster,
+        html[data-interface-style="ticket"] #manga-grid .movie-card > img {
+            border-color:rgba(250,204,21,.42); border-radius:5px; background:#171717; box-shadow:0 14px 30px rgba(0,0,0,.48);
+        }
+        html[data-interface-style="ticket"] .manga-card:hover .manga-poster,
+        html[data-interface-style="ticket"] #manga-grid .movie-card:hover > img {
+            border-color:#fde047; box-shadow:0 16px 34px rgba(0,0,0,.52),0 0 0 1px rgba(250,204,21,.14);
+        }
+        html[data-interface-style="ticket"] .manga-cat-chip,
+        html[data-interface-style="ticket"] .manga-provider-btn,
+        html[data-interface-style="ticket"] .manga-continue-actions button {
+            border-color:rgba(250,204,21,.42); border-radius:4px; background:#24221b; color:#d6d3c8; font-family:monospace;
+        }
+        html[data-interface-style="ticket"] .manga-cat-chip:hover,
+        html[data-interface-style="ticket"] .manga-cat-chip.active,
+        html[data-interface-style="ticket"] .manga-provider-btn.active {
+            border-color:#fde047; background:#302d21; color:#fde047;
+        }
+        html[data-interface-style="ticket"] .manga-badge {
+            border-color:rgba(250,204,21,.58); border-radius:3px; background:#24221b; color:#fde68a; backdrop-filter:none;
+        }
+        html[data-interface-style="ticket"] .manga-rating { color:#fde047; }
+        html[data-interface-style="ticket"] .manga-card-title { color:#eeeae1; font-family:monospace; }
+        html[data-interface-style="ticket"] .manga-card-meta { color:#aaa79d; }
+        html[data-interface-style="ticket"] .manga-section-heading h2::before { background:#fde047; border-radius:0; }
+        html[data-interface-style="ticket"] .manga-section-load-more,
+        html[data-interface-style="ticket"] .load-more-btn,
+        html[data-interface-style="ticket"] .manga-search-row button {
+            border:1px solid rgba(250,204,21,.52); border-radius:4px; background:#24221b; color:#fde047; box-shadow:none; font-family:monospace;
+        }
+        html[data-interface-style="ticket"] .manga-section-load-more:hover,
+        html[data-interface-style="ticket"] .load-more-btn:hover,
+        html[data-interface-style="ticket"] .manga-search-row button:hover {
+            border-color:#fde047; background:#302d21; color:#fff;
+        }
+        html[data-interface-style="ticket"] .manga-search-panel {
+            border-color:rgba(250,204,21,.42); border-radius:6px; background:#171717; box-shadow:0 20px 45px rgba(0,0,0,.48); backdrop-filter:none;
+        }
+        html[data-interface-style="ticket"] .manga-search-row input {
+            border-color:#39372e; border-radius:4px; background:#24221b; color:#eeeae1;
+        }
+        html[data-interface-style="ticket"] .manga-search-row input:focus { border-color:#fde047; box-shadow:none; }
     </style>
 </head>
 
@@ -1253,7 +1305,7 @@
             </div>
         </div>
         <div class="genre-filter-panel" id="genre-filter-panel" aria-hidden="true"></div>
-        <div class="mobile-dropdown" id="mobile-dropdown-menu"><ul><li><a href="/"><i class="fa-solid fa-house"></i> Home</a></li><li><a href="anime.html"><i class="fa-solid fa-clapperboard"></i> Anime</a></li><li><a href="manga.html" class="active"><i class="fa-solid fa-book-open"></i> Manga</a></li><li><a href="add-to-list.html"><i class="fa-solid fa-bookmark"></i> My List</a></li></ul></div>
+        <div class="mobile-dropdown" id="mobile-dropdown-menu"><ul><li><a href="/"><i class="fa-solid fa-house"></i> Home</a></li><li><a href="anime.html"><i class="fa-solid fa-clapperboard"></i> Anime</a></li><li><a href="manga.html" class="active"><i class="fa-solid fa-book-open"></i> Manga</a></li><li><a href="add-to-list.html"><i class="fa-solid fa-bookmark"></i> My List</a></li><li><a href="settings.html"><i class="fa-solid fa-gear"></i> Settings</a></li></ul></div>
     </header>
 
     <main class="manga-page">

@@ -82,6 +82,7 @@ html.home-landscape-locked body {
 }
 
 body {
+    animation: streamverse-page-enter 260ms cubic-bezier(.22, .8, .25, 1) both;
     font-family: 'Inter', 'Outfit', sans-serif;
     background:
         radial-gradient(circle at 18% 10%, rgba(255, 255, 255, 0.055), transparent 30rem),
@@ -94,6 +95,15 @@ body {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: smooth;
     color-scheme: dark;
+}
+
+@keyframes streamverse-page-enter {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body { animation: none; }
 }
 
 :root[data-streamverse-background] body {
@@ -3862,9 +3872,9 @@ header.scrolled {
 }
 
 .modal-episode-item.currently-watching {
-    border-color: rgba(64, 156, 255, 0.86);
-    background: linear-gradient(135deg, rgba(30, 82, 138, 0.28), rgba(18, 22, 30, 0.82));
-    box-shadow: 0 0 0 1px rgba(64, 156, 255, 0.26), 0 14px 34px rgba(0, 0, 0, 0.36);
+    border: 2px solid rgba(229, 9, 20, 0.98) !important;
+    background: linear-gradient(135deg, rgba(115, 18, 25, 0.34), rgba(18, 22, 30, 0.82));
+    box-shadow: 0 0 0 2px rgba(229, 9, 20, 0.25), 0 0 20px rgba(229, 9, 20, 0.34), 0 14px 34px rgba(0, 0, 0, 0.36);
 }
 
 .modal-episode-thumb {
@@ -3899,6 +3909,35 @@ header.scrolled {
     position: relative;
     z-index: 1;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+.modal-episode-thumb .modal-episode-new-badge {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 3;
+    padding: 4px 8px;
+    border: 1px solid rgba(255, 255, 255, .82);
+    border-radius: 999px;
+    background: rgba(20, 20, 20, .94);
+    color: #fff;
+    font: 800 10px/1 'Outfit', sans-serif;
+    letter-spacing: 0.04em;
+    text-shadow: none;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .38);
+    text-transform: uppercase;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episode-thumb .modal-episode-new-badge {
+    top: 7px;
+    left: 7px;
+    border-color: #fff;
+    border-radius: 3px;
+    background: #242424;
+    color: #fff;
+    font-family: monospace;
+    letter-spacing: .08em;
+    box-shadow: none;
 }
 
 .modal-episode-thumb.no-thumb::after {
@@ -5294,6 +5333,11 @@ body.trailer-open {
     box-shadow: 0 22px 55px rgba(0, 0, 0, 0.62), 0 0 26px rgba(0, 0, 0, 0.24);
 }
 
+/* Keep the dropdown directly beneath the menu control on content pages. */
+#main-header .mobile-dropdown {
+    right: max(1rem, calc((100vw - 1400px) / 2));
+}
+
 @media (min-width: 993px) {
     .mobile-dropdown {
         right: max(1rem, calc((100vw - 1400px) / 2 + 11rem));
@@ -5749,6 +5793,9 @@ body.trailer-open {
 .updates-modal-card ul { display: grid; gap: 13px; margin: 0; padding: 22px 0 4px; border-top: 1px solid rgba(255,255,255,.1); list-style: none; }
 .updates-modal-card li { display: grid; grid-template-columns: 20px 1fr; gap: 11px; margin: 0; color: #c8cad2; font-size: .94rem; line-height: 1.5; }
 .updates-modal-card li i { padding-top: 3px; color: #f04450; font-size: .8rem; }
+.updates-showcase { margin: 18px 0 4px; overflow: hidden; border: 1px solid rgba(255,255,255,.16); border-radius: 14px; background: rgba(0,0,0,.28); box-shadow: 0 12px 30px rgba(0,0,0,.28); }
+.updates-showcase img { display: block; width: 100%; height: auto; }
+.updates-showcase figcaption { padding: 8px 12px; color: rgba(255,255,255,.68); font-size: .72rem; letter-spacing: .05em; text-transform: uppercase; }
 @media (max-width: 560px) { .updates-modal { padding: 14px; } .updates-modal-card { padding: 30px 22px 24px; border-radius: 16px; } .updates-modal-card li { font-size: .88rem; } }
 .auth-header-btn {
     position: relative;
@@ -6676,6 +6723,8 @@ body.watch-party-home-open {
 }
 .updates-modal-card {
     width: min(680px, 100%) !important;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
     padding: 0 !important;
     border: 1px solid #383838 !important;
     border-radius: 8px !important;
@@ -6779,6 +6828,19 @@ body.watch-party-home-open {
     color: #8d8570;
     font-weight: 400;
 }
+.updates-modal-card .updates-showcase {
+    margin: 18px 24px 0;
+}
+.updates-modal-card .updates-showcase img {
+    max-height: 220px;
+    object-fit: contain;
+    background: #0b0c10;
+}
+.updates-modal-card .updates-showcase figcaption {
+    padding: 7px 10px;
+    font: 10px monospace;
+    letter-spacing: .08em;
+}
 .updates-modal-card ul {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6811,6 +6873,1090 @@ body.watch-party-home-open {
     .updates-modal-card .updates-meta { flex-wrap: wrap; gap: 8px; }
     .updates-modal-card #updates-history-btn { margin-left: 0; }
     .updates-history { padding-inline: 18px; }
+}
+
+/* Saved ticket appearance for the homepage and media cards. */
+html[data-interface-style="ticket"] .movie-card {
+    border: 1px solid rgba(250, 204, 21, .38);
+    border-radius: 6px;
+    background: #171717;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .38), inset 0 1px rgba(255, 255, 255, .06);
+}
+
+html[data-interface-style="ticket"] .movie-card:hover {
+    border-color: rgba(250, 204, 21, .85);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, .5), 0 0 0 1px rgba(250, 204, 21, .16);
+}
+
+html[data-interface-style="ticket"] .movie-card-info {
+    background: linear-gradient(to top, rgba(12, 12, 11, .98), rgba(24, 23, 19, .88) 54%, rgba(24, 23, 19, .12));
+}
+
+html[data-interface-style="ticket"] .movie-card-title {
+    font-family: monospace;
+    letter-spacing: -.02em;
+}
+
+html[data-interface-style="ticket"] .meta-pill-left,
+html[data-interface-style="ticket"] .type-label-badge {
+    border-color: rgba(250, 204, 21, .48);
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde68a;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] .quality-badge {
+    border-color: rgba(250, 204, 21, .65);
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde047;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-content {
+    border: 1px solid #4a4638;
+    border-radius: 7px;
+    background:
+        linear-gradient(180deg, rgba(29, 29, 27, .96), rgba(16, 16, 15, .98)),
+        #171717;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .72), 0 0 0 1px rgba(250, 204, 21, .08);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-content-details {
+    background: linear-gradient(180deg, rgba(29, 29, 27, .12), rgba(18, 18, 16, .72));
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-poster {
+    border: 1px solid rgba(250, 204, 21, .42);
+    border-radius: 5px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, .62);
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 800;
+    letter-spacing: -.055em;
+}
+
+html[data-interface-style="ticket"] #movie-modal .meta-pill,
+html[data-interface-style="ticket"] #movie-modal .genre-pill {
+    border-color: rgba(250, 204, 21, .42);
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde68a;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-desc-container {
+    border: 1px solid #39372e;
+    border-radius: 5px;
+    border-color: #39372e;
+    background: rgba(29, 29, 27, .72);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-similar-section h3 {
+    font-family: monospace;
+    letter-spacing: .01em;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-desc {
+    color: #d6d3c8;
+    font-size: .98rem;
+    line-height: 1.65;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-similar-section {
+    padding: 20px 0 0;
+    background: transparent;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-similar-section .movie-grid {
+    gap: 14px;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-similar-section .movie-card {
+    border-radius: 5px;
+}
+
+html[data-interface-style="ticket"] #movie-modal .close-modal {
+    border-color: rgba(250, 204, 21, .42);
+    border-radius: 4px;
+    background: #24221b;
+    color: #fde68a;
+}
+
+html[data-interface-style="ticket"] #movie-modal .close-modal:hover {
+    border-color: #fde047;
+    background: #302d21;
+    color: #fff;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-watch-now,
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-list {
+    border-radius: 4px;
+    font-family: monospace;
+    letter-spacing: .01em;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-watch-now {
+    background: rgba(229, 9, 20, .16);
+    border-color: rgba(229, 9, 20, .72);
+    color: #ff7777;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-watch-now:hover {
+    background: rgba(229, 9, 20, .3);
+    border-color: #ff5f5f;
+    box-shadow: 0 8px 22px rgba(229, 9, 20, .22);
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-list {
+    background: #24221b;
+    border-color: #4a4638;
+    color: #e7e3d8;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-list:hover {
+    background: #302d21;
+    border-color: rgba(250, 204, 21, .62);
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-share {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    width: 52px;
+    min-width: 52px;
+    height: 44px;
+    padding-inline: 14px;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-share i {
+    margin: 0;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-share.is-copied {
+    width: 76px;
+    min-width: 76px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-action-buttons .btn-in-list {
+    background: rgba(34, 197, 94, .14) !important;
+    border-color: rgba(74, 222, 128, .48) !important;
+    color: #86efac !important;
+}
+
+html[data-interface-style="ticket"] .section-heading-icon,
+html[data-interface-style="ticket"] .section-heading-label i,
+html[data-interface-style="ticket"] #trending-section .section-heading-icon,
+html[data-interface-style="ticket"] #popular-movies-section .section-heading-icon,
+html[data-interface-style="ticket"] #popular-tv-section .section-heading-icon,
+html[data-interface-style="ticket"] #top-rated-section .section-heading-icon {
+    color: #fde047;
+    filter: drop-shadow(0 0 5px rgba(250, 204, 21, .25));
+}
+
+html[data-interface-style="ticket"] .new-section-mark {
+    border-color: rgba(250, 204, 21, .5);
+    border-radius: 4px;
+    background: #24221b;
+    color: #fde047;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] .new-section-mark:hover {
+    border-color: #fde047;
+    background: #302d21;
+    color: #fff;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] .movie-card .card-language-badge,
+html[data-interface-style="ticket"] .movie-card .audio-badge,
+html[data-interface-style="ticket"] .movie-card .season-episode-badge,
+html[data-interface-style="ticket"] .movie-card .season-episode-badge:not(.type-label-badge) {
+    border-color: rgba(250, 204, 21, .52);
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde68a;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] .movie-card .card-language-badge {
+    padding-inline: 8px;
+    min-height: 22px;
+    font-family: monospace;
+    font-size: .64rem;
+}
+
+html[data-interface-style="ticket"] .movie-card .card-language-badge i,
+html[data-interface-style="ticket"] .movie-card .audio-icon,
+html[data-interface-style="ticket"] .movie-card .season-episode-badge i {
+    color: #fde047;
+    filter: none;
+}
+
+html[data-interface-style="ticket"] .movie-card .audio-badge {
+    min-width: 52px;
+    height: 26px;
+}
+
+html[data-interface-style="ticket"] .movie-card .season-episode-badge {
+    min-width: 0;
+    height: 26px;
+}
+
+html[data-interface-style="ticket"] .movie-card .season-episode-badge.type-label-badge:has(.fa-tv),
+html[data-interface-style="ticket"] .movie-card .season-episode-badge.type-label-badge:has(.fa-film) {
+    border-color: rgba(250, 204, 21, .52);
+    color: #fde68a;
+}
+
+html[data-interface-style="ticket"] .movie-card .new-card-badge {
+    border-color: rgba(250, 204, 21, .58);
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde047;
+    box-shadow: none;
+    font-family: monospace;
+    letter-spacing: .03em;
+}
+
+html[data-interface-style="ticket"] .movie-card-info .movie-card-meta > span:first-child,
+html[data-interface-style="ticket"] .movie-card-info .year-meta-pill {
+    border-color: rgba(250, 204, 21, .58) !important;
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde68a;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] .movie-card-info .movie-card-year i,
+html[data-interface-style="ticket"] .movie-card-info .year-meta-pill i {
+    color: #fde047 !important;
+    filter: none;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .continue-card {
+    border: 1px solid rgba(250, 204, 21, .38);
+    border-radius: 6px;
+    background: #171717;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .42), inset 0 1px rgba(255, 255, 255, .05);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .continue-card:hover {
+    border-color: rgba(250, 204, 21, .8);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, .52), 0 0 0 1px rgba(250, 204, 21, .14);
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .continue-card .movie-card-info {
+    background: linear-gradient(to top, rgba(12, 12, 11, .99), rgba(24, 23, 19, .9) 68%, transparent) !important;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .continue-card .movie-card-title {
+    font-family: monospace;
+    letter-spacing: -.02em;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .continue-meta {
+    color: #aaa79d;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .continue-meta span:first-child {
+    color: #e7e3d8;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .continue-progress-label {
+    border: 1px solid rgba(250, 204, 21, .5);
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .progress-container {
+    border-radius: 2px;
+    background: #302f2a;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .progress-bar {
+    background: #facc15;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #continue-watching-section .continue-play-overlay {
+    border-color: rgba(250, 204, 21, .6);
+    border-radius: 4px;
+    background: rgba(36, 34, 27, .86);
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #continue-clear-all {
+    border-radius: 4px;
+    border-color: rgba(229, 9, 20, .65);
+    background: rgba(229, 9, 20, .12);
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] #continue-watching-grid .continue-more-button {
+    border: 1px dashed rgba(250, 204, 21, .58);
+    border-radius: 6px;
+    background: #24221b;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #continue-watching-grid .continue-more-button:hover {
+    border-color: #fde047;
+    background: #302d21;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, .35);
+}
+
+html[data-interface-style="ticket"] #continue-watching-grid .more-button-content {
+    color: #fde047;
+    font-family: monospace;
+    letter-spacing: .01em;
+}
+
+html[data-interface-style="ticket"] #continue-watching-grid .more-button-content i {
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #continue-watching-grid .meta-pill-left,
+html[data-interface-style="ticket"] #continue-watching-grid .card-language-badge,
+html[data-interface-style="ticket"] #continue-watching-grid .season-episode-badge,
+html[data-interface-style="ticket"] #continue-watching-grid .audio-badge {
+    border-color: rgba(250, 204, 21, .58) !important;
+    border-radius: 3px !important;
+    background: #24221b !important;
+    color: #fde68a !important;
+    box-shadow: none !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #continue-watching-grid .audio-badge {
+    min-width: 52px !important;
+    height: 26px !important;
+    padding: 0 8px !important;
+    font-family: monospace;
+    font-size: .64rem;
+}
+
+html[data-interface-style="ticket"] #continue-watching-grid .meta-pill-left i,
+html[data-interface-style="ticket"] #continue-watching-grid .card-language-badge i,
+html[data-interface-style="ticket"] #continue-watching-grid .season-episode-badge i {
+    color: #fde047 !important;
+    filter: none !important;
+}
+
+html[data-interface-style="ticket"] #continue-clear-all:hover {
+    border-color: #ff7777;
+    background: rgba(229, 9, 20, .22);
+    color: #ffaaa5;
+}
+
+html[data-interface-style="ticket"] #continue-clear-confirm,
+html[data-interface-style="ticket"] #continue-clear-all,
+html[data-interface-style="ticket"] #continue-clear-cancel {
+    border-radius: 4px;
+    font-family: monospace;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #continue-clear-confirm {
+    border-color: rgba(250, 204, 21, .62);
+    background: #24221b;
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #continue-clear-confirm:hover {
+    border-color: #fde047;
+    background: #302d21;
+}
+
+html[data-interface-style="ticket"] #continue-clear-all {
+    border-color: rgba(229, 9, 20, .65);
+    background: rgba(229, 9, 20, .12);
+    color: #ff7777;
+}
+
+html[data-interface-style="ticket"] #continue-clear-cancel {
+    border-color: rgba(250, 204, 21, .48);
+    background: #24221b;
+    color: #d9c17c;
+}
+
+html[data-interface-style="ticket"] #continue-clear-cancel:hover {
+    border-color: #fde047;
+    background: #302d21;
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #continue-clear-toggle {
+    border: 1px solid rgba(229, 9, 20, .65);
+    border-radius: 4px;
+    background: rgba(229, 9, 20, .12);
+    color: #ff7777;
+    font-family: monospace;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #continue-clear-toggle:hover {
+    border-color: #ff7777;
+    background: rgba(229, 9, 20, .22);
+    color: #fff;
+}
+
+html[data-interface-style="ticket"] .hero-tagline {
+    border-left-width: 3px;
+    border-top: 1px solid rgba(229, 9, 20, .55);
+    border-bottom: 1px solid rgba(229, 9, 20, .55);
+    background: rgba(48, 12, 18, .72);
+    color: #ff7777;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] .hero-title {
+    letter-spacing: -.045em;
+}
+
+html[data-interface-style="ticket"] .hero-meta span:not(.meta-pill) {
+    border-color: rgba(250, 204, 21, .58);
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde68a;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] .hero-meta .meta-pill {
+    border: 1px solid rgba(250, 204, 21, .58);
+    border-radius: 3px;
+    background: #24221b;
+    color: #fde68a;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] .hero-meta .meta-pill i {
+    color: #fde047;
+    filter: none;
+}
+
+html[data-interface-style="ticket"] .hero-controls {
+    gap: 12px;
+}
+
+html[data-interface-style="ticket"] .hero-dots {
+    padding: 7px 10px;
+    border: 1px solid rgba(250, 204, 21, .4);
+    border-radius: 4px;
+    background: #24221b;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] .hero-nav-btn {
+    width: 42px;
+    height: 42px;
+    border-color: rgba(250, 204, 21, .42);
+    border-radius: 4px;
+    background: #24221b;
+    color: #fde047;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] .hero-nav-btn:hover {
+    border-color: #fde047;
+    background: #302d21;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] .hero-btns .btn {
+    border-radius: 4px;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] #main-header .genre-filter-btn,
+html[data-interface-style="ticket"] #main-header .cache-clear-btn,
+html[data-interface-style="ticket"] #main-header .watch-party-header-btn,
+html[data-interface-style="ticket"] #main-header .updates-header-btn,
+html[data-interface-style="ticket"] #main-header .auth-header-btn,
+html[data-interface-style="ticket"] #main-header .mobile-menu-btn,
+html[data-interface-style="ticket"] #main-header .search-bar {
+    border-radius: 4px;
+    border-color: rgba(250, 204, 21, .42);
+    background: #24221b;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #main-header .genre-filter-btn,
+html[data-interface-style="ticket"] #main-header .cache-clear-btn,
+html[data-interface-style="ticket"] #main-header .watch-party-header-btn,
+html[data-interface-style="ticket"] #main-header .updates-header-btn,
+html[data-interface-style="ticket"] #main-header .auth-header-btn,
+html[data-interface-style="ticket"] #main-header .mobile-menu-btn {
+    color: #fde68a;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] #main-header .genre-filter-btn:hover,
+html[data-interface-style="ticket"] #main-header .cache-clear-btn:hover,
+html[data-interface-style="ticket"] #main-header .watch-party-header-btn:hover,
+html[data-interface-style="ticket"] #main-header .updates-header-btn:hover,
+html[data-interface-style="ticket"] #main-header .auth-header-btn:hover,
+html[data-interface-style="ticket"] #main-header .mobile-menu-btn:hover {
+    border-color: #fde047;
+    background: #302d21;
+    color: #fff;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #main-header .auth-header-btn > i:not(.auth-chevron) {
+    border-radius: 3px;
+    background: rgba(250, 204, 21, .14);
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #main-header .search-bar input {
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] #main-header .search-bar button {
+    border-radius: 3px;
+    background: transparent;
+    border-color: transparent;
+    color: #fde047;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #main-header .search-bar button:hover {
+    background: transparent;
+    border-color: transparent;
+    color: #fff;
+    transform: none;
+}
+
+html[data-interface-style="ticket"] #main-header .account-menu {
+    border-color: rgba(250, 204, 21, .42);
+    border-radius: 5px;
+    background: #171717;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #mobile-dropdown-menu {
+    border: 1px solid rgba(250, 204, 21, .5);
+    border-radius: 6px;
+    background: #171717;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, .58), 0 0 0 1px rgba(250, 204, 21, .08);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #mobile-dropdown-menu a {
+    border-radius: 4px;
+    color: #c9c5ba;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] #mobile-dropdown-menu a i {
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #mobile-dropdown-menu a:hover {
+    background: #302d21;
+    color: #fff;
+    transform: translateX(3px);
+}
+
+html[data-interface-style="ticket"] #mobile-dropdown-menu a.active {
+    border: 1px solid rgba(250, 204, 21, .62);
+    background: #24221b;
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] .resume-choice-dialog {
+    border: 1px solid rgba(250, 204, 21, .5);
+    border-radius: 6px;
+    background: #171717;
+    box-shadow: 0 26px 70px rgba(0, 0, 0, .72), 0 0 0 1px rgba(250, 204, 21, .08);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] .resume-choice-close {
+    border: 1px solid rgba(250, 204, 21, .42);
+    border-radius: 4px;
+    background: #24221b;
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] .resume-choice-close:hover {
+    border-color: #fde047;
+    background: #302d21;
+}
+
+html[data-interface-style="ticket"] .resume-choice-icon {
+    border-radius: 4px;
+    background: #302d21;
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] .resume-choice-title {
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] .resume-choice-actions .resume-choice-btn {
+    border-radius: 4px;
+    font-family: monospace;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] .resume-choice-btn-secondary {
+    border-color: #4a4638;
+    background: #24221b;
+    color: #d6d3c8;
+}
+
+html[data-interface-style="ticket"] .resume-choice-btn-primary {
+    border-color: rgba(229, 9, 20, .7);
+    background: rgba(229, 9, 20, .16);
+    color: #ff7777;
+}
+
+html[data-interface-style="ticket"] .resume-choice-btn-primary:hover {
+    border-color: #ff7777;
+    background: rgba(229, 9, 20, .28);
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episodes-section {
+    border: 1px solid #39372e;
+    border-radius: 6px;
+    background: #171717;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episodes-title {
+    font-family: monospace;
+    letter-spacing: .01em;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episodes-title::before {
+    width: 3px;
+    border-radius: 0;
+    background: #fde047;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-season-select,
+html[data-interface-style="ticket"] #movie-modal .modal-episode-range {
+    border: 1px solid rgba(250, 204, 21, .48);
+    border-radius: 4px;
+    background: #24221b;
+    color: #fde68a;
+    box-shadow: none;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-season-select:hover,
+html[data-interface-style="ticket"] #movie-modal .modal-season-dropdown.open .modal-season-select,
+html[data-interface-style="ticket"] #movie-modal .modal-episode-range:hover,
+html[data-interface-style="ticket"] #movie-modal .modal-episode-range.active {
+    border-color: #fde047;
+    background: #302d21;
+    color: #fff;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episode-ranges .modal-episode-range[aria-pressed="true"] {
+    border-color: #fde047;
+    background: #fde047;
+    color: #211e12;
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, .28);
+    font-weight: 900;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-season-menu {
+    border-color: rgba(250, 204, 21, .48);
+    border-radius: 4px;
+    background: #171717;
+    box-shadow: 0 16px 32px rgba(0, 0, 0, .5);
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-season-option,
+html[data-interface-style="ticket"] #movie-modal .modal-provider-option {
+    border: 1px solid #39372e;
+    border-radius: 4px;
+    background: #24221b;
+    color: #d6d3c8;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-season-option:hover,
+html[data-interface-style="ticket"] #movie-modal .modal-provider-option:hover {
+    border-color: rgba(250, 204, 21, .62);
+    background: #302d21;
+    color: #fff;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-season-option.selected,
+html[data-interface-style="ticket"] #movie-modal .modal-provider-option.selected {
+    border-color: #fde047;
+    background: #302d21;
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episodes-list {
+    scrollbar-color: #d4a900 #24221b;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episode-item {
+    border: 1px solid #39372e;
+    border-radius: 5px;
+    background: #1d1d1b;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episode-item:hover {
+    border-color: rgba(250, 204, 21, .62);
+    background: #24221b;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episode-thumb {
+    border-right: 1px solid #39372e;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episode-number {
+    border-radius: 3px;
+    background: #302d21;
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #movie-modal .modal-episode-copy p {
+    color: #aaa79d;
+}
+
+/* Homepage ticket layout keeps the original badge color language. */
+html[data-interface-style="ticket"] body.homepage-page .movie-card .card-language-badge,
+html[data-interface-style="ticket"] body.homepage-page #continue-watching-grid .card-language-badge {
+    border-color: rgba(244, 114, 182, .82) !important;
+    background: rgba(45, 15, 35, .86) !important;
+    color: #fce7f3 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .card-language-badge i,
+html[data-interface-style="ticket"] body.homepage-page #continue-watching-grid .card-language-badge i {
+    color: #f472b6 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .audio-badge,
+html[data-interface-style="ticket"] body.homepage-page #continue-watching-grid .audio-badge {
+    border-color: rgba(244, 114, 182, .82) !important;
+    background: rgba(45, 15, 35, .86) !important;
+    color: #fce7f3 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .audio-badge i,
+html[data-interface-style="ticket"] body.homepage-page #continue-watching-grid .audio-badge i {
+    color: #f472b6 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .season-episode-badge:not(.type-label-badge) {
+    border-color: rgba(129, 140, 248, .72) !important;
+    background: rgba(18, 22, 35, .84) !important;
+    color: rgba(235, 238, 255, .98) !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .season-episode-badge:not(.type-label-badge) i {
+    color: #a5b4fc !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .season-episode-badge.type-label-badge:has(.fa-tv) {
+    border-color: rgba(52, 245, 160, .68) !important;
+    background: rgba(13, 15, 24, .78) !important;
+    color: rgba(211, 255, 232, .96) !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .season-episode-badge.type-label-badge:has(.fa-tv) i {
+    color: #34f5a0 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .season-episode-badge.type-label-badge:has(.fa-film) {
+    border-color: rgba(251, 191, 36, .72) !important;
+    background: rgba(13, 15, 24, .78) !important;
+    color: rgba(255, 244, 204, .96) !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .season-episode-badge.type-label-badge:has(.fa-film) i {
+    color: #fbbf24 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .new-card-badge {
+    border-color: rgba(248, 113, 113, .82) !important;
+    background: rgba(48, 12, 18, .84) !important;
+    color: #fee2e2 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card-info .year-meta-pill {
+    border-color: rgba(252, 123, 3, .78) !important;
+    background: rgba(13, 15, 24, .78) !important;
+    color: #fff0dc !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card-info .year-meta-pill i {
+    color: #fc7b03 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .movie-card .quality-badge.latest-hd {
+    border-color: rgba(96, 165, 250, .82) !important;
+    background: rgba(13, 24, 42, .84) !important;
+    color: #dbeafe !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .hero-meta .year-meta-pill {
+    border-color: rgba(252, 123, 3, .78) !important;
+    background: rgba(13, 15, 24, .78) !important;
+    color: #fff0dc !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .hero-meta .year-meta-pill i {
+    color: #fc7b03 !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .hero-meta .type-meta-pill {
+    border-color: rgba(251, 191, 36, .72) !important;
+    background: rgba(13, 15, 24, .78) !important;
+    color: rgba(255, 244, 204, .96) !important;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .hero-meta {
+    gap: 10px;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .hero-meta .meta-pill {
+    min-width: 64px;
+    height: 30px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    justify-content: center;
+    font-size: 11px;
+    line-height: 1;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .hero-btns .btn {
+    min-height: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 18px;
+    font-size: 12px;
+    line-height: 1;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .release-countdown {
+    min-height: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 16px;
+    border: 1px solid rgba(250, 204, 21, .58);
+    border-radius: 4px;
+    background: #24221b;
+    color: #fde047;
+    box-shadow: none;
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1;
+}
+
+html[data-interface-style="ticket"] body.homepage-page .release-countdown i,
+html[data-interface-style="ticket"] body.homepage-page .release-countdown-value {
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] #main-header .cache-clear-btn,
+html[data-interface-style="ticket"] #main-header .watch-party-header-btn,
+html[data-interface-style="ticket"] #main-header .auth-header-btn {
+    min-height: 42px;
+    height: 42px;
+    box-sizing: border-box;
+    font-size: 11px;
+    line-height: 1;
+}
+
+html[data-interface-style="ticket"] #main-header .updates-header-btn,
+html[data-interface-style="ticket"] #main-header .mobile-menu-btn,
+html[data-interface-style="ticket"] #main-header .search-bar {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    box-sizing: border-box;
+}
+
+html[data-interface-style="normal"] body.homepage-page .hero-meta {
+    gap: 10px;
+}
+
+html[data-interface-style="normal"] body.homepage-page .hero-meta .meta-pill {
+    min-width: 64px;
+    height: 30px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    justify-content: center;
+    font-size: 11px;
+    line-height: 1;
+}
+
+html[data-interface-style="normal"] body.homepage-page .hero-btns .btn {
+    min-height: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0 18px;
+    font-size: 12px;
+    line-height: 1;
+}
+
+html[data-interface-style="normal"] #main-header .cache-clear-btn,
+html[data-interface-style="normal"] #main-header .watch-party-header-btn,
+html[data-interface-style="normal"] #main-header .auth-header-btn {
+    min-height: 42px;
+    height: 42px;
+    box-sizing: border-box;
+    font-size: 11px;
+    line-height: 1;
+}
+
+html[data-interface-style="normal"] #main-header .updates-header-btn,
+html[data-interface-style="normal"] #main-header .mobile-menu-btn,
+html[data-interface-style="normal"] #main-header .search-bar {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    box-sizing: border-box;
+}
+
+/* Ticket carousel transition: a clean release-card swipe instead of blur/fade. */
+html[data-interface-style="ticket"] .hero.is-switching .hero-info {
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
+    filter: none;
+}
+
+html[data-interface-style="ticket"] .hero-info.animate-in {
+    animation: ticket-hero-release-in .38s cubic-bezier(.22,.8,.25,1) both;
+}
+
+@keyframes ticket-hero-release-in {
+    0% {
+        opacity: 0;
+        transform: translateY(8px) scale(.985);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+html[data-interface-style="ticket"] .hero.is-switching {
+    filter: saturate(1.04);
+}
+
+/* Normal mode uses the same lightweight transition for a consistent feel. */
+html[data-interface-style="normal"] .hero.is-switching .hero-info {
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
+    filter: none;
+}
+
+html[data-interface-style="normal"] .hero-info.animate-in {
+    animation: ticket-hero-release-in .38s cubic-bezier(.22,.8,.25,1) both;
+}
+
+html[data-interface-style="ticket"] .hero-dot.active::after {
+    background: linear-gradient(90deg, #fde047, #facc15);
+}
+
+html[data-interface-style="ticket"] .hero-dot.active {
+    box-shadow: 0 0 12px rgba(250, 204, 21, .28);
+}
+
+html[data-interface-style="ticket"] .card-rating-ring {
+    border-radius: 3px;
+    background: #24221b;
+    border-color: rgba(250, 204, 21, .62);
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] .card-rating-ring-value {
+    color: #fde68a;
+    font-family: monospace;
+    text-shadow: none;
+}
+
+html[data-interface-style="ticket"] .card-rating-ring-value i {
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] .genre-filter-btn,
+html[data-interface-style="ticket"] .latest-more-btn,
+html[data-interface-style="ticket"] #all-media-more-btn {
+    border: 1px solid rgba(250, 204, 21, .52);
+    border-radius: 4px;
+    background: #24221b;
+    color: #fde047;
+    box-shadow: none;
+    font-family: monospace;
+}
+
+html[data-interface-style="ticket"] .genre-filter-btn:hover,
+html[data-interface-style="ticket"] .latest-more-btn:hover:not(:disabled),
+html[data-interface-style="ticket"] #all-media-more-btn:hover:not(:disabled) {
+    border-color: #fde047;
+    background: #302d21;
+    color: #fff;
+    box-shadow: none;
+    transform: translateY(-2px);
+}
+
+html[data-interface-style="ticket"] .genre-filter-panel {
+    border-color: rgba(250, 204, 21, .45);
+    border-radius: 5px;
+    background: #171717;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, .52);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 
 /* Other popup controls follow the opacity preference. Movie/TV details are
@@ -6900,3 +8046,44 @@ body.watch-party-home-open {
         gap: 1rem !important;
     }
 }
+.active-users-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    padding: 0.42rem 0.7rem;
+    border: 1px solid rgba(53, 212, 107, 0.35);
+    border-radius: 999px;
+    background: rgba(18, 45, 27, 0.55);
+    color: #d7ffe0;
+    font-size: 0.76rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.active-users-counter i {
+    color: #35d46b;
+    font-size: 0.55rem;
+    filter: drop-shadow(0 0 5px rgba(53, 212, 107, 0.75));
+}
+
+.active-users-counter b {
+    color: #ffffff;
+    font-size: 0.82rem;
+}
+
+.active-users-counter.users-count-up {
+    animation: activeUsersUp 650ms ease;
+}
+
+.active-users-counter.users-count-down {
+    animation: activeUsersDown 650ms ease;
+}
+
+@keyframes activeUsersUp {
+    50% { transform: translateY(-3px) scale(1.06); border-color: #35d46b; box-shadow: 0 0 14px rgba(53, 212, 107, 0.55); }
+}
+
+@keyframes activeUsersDown {
+    50% { transform: translateY(2px) scale(0.96); border-color: #ff6b6b; box-shadow: 0 0 14px rgba(255, 107, 107, 0.45); }
+}
+

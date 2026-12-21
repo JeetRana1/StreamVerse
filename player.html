@@ -644,8 +644,25 @@
         body.ui-locked .player-wrap,
         body.ui-locked #player-video,
         body.ui-locked .control-surface {
-            cursor: default !important;
+            cursor: none !important;
         }
+
+        /* Keep a faint pointer visible while controls are locked, so the
+           unlock target remains easy to find without showing the full cursor. */
+        #locked-cursor-hint {
+            display: none;
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            border: 1px solid rgba(150,150,150,.42);
+            border-radius: 50%;
+            background: rgba(120,120,120,.10);
+            box-shadow: 0 0 5px rgba(120,120,120,.14);
+            pointer-events: none;
+            z-index: 400000;
+            transform: translate(-50%, -50%);
+        }
+        body.ui-locked #locked-cursor-hint { display: block; }
 
         .control-surface:not(.visible) {
             pointer-events: none !important;
@@ -3774,6 +3791,25 @@
             color: #fff;
         }
 
+        .ep-new-badge {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 8px;
+            border: 1px solid rgba(255, 255, 255, .82);
+            border-radius: 999px;
+            background: rgba(20, 20, 20, .94);
+            color: #fff;
+            font: 800 10px/1 'Outfit', sans-serif;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            text-shadow: none;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, .38);
+        }
+
         .ep-legend {
             display: flex;
             align-items: center;
@@ -4825,6 +4861,7 @@
     <button class="lock-fab ctrl-icon" id="lockFabBtn" aria-label="Unlock controls" onclick="document.getElementById('uiLockBtn')?.click()">
         <i class="fa-solid fa-lock"></i>
     </button>
+    <span id="locked-cursor-hint" aria-hidden="true"></span>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.8/hls.min.js"></script>
     <script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
@@ -4953,10 +4990,15 @@
             /^172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}$/.test(pageHost) ||
             pageHost === '::1' || pageHost.startsWith('fc') || pageHost.startsWith('fd') || /^fe[89ab]/.test(pageHost);
         const autoDefaultApiSource = isLanHost ? 'local' : 'prod';
-        const effectiveApiSource =
-            requestedApiSource === 'local' || requestedApiSource === 'prod'
+        // Never honor a local API selection on a deployed HTTPS page.
+        // Shared continue-watching/watch-party links can carry apiSource=local
+        // from a development session; using it in production creates blocked
+        // mixed-content requests such as http://...:3000.
+        const effectiveApiSource = !isLanHost
+            ? 'prod'
+            : (requestedApiSource === 'local' || requestedApiSource === 'prod'
                 ? requestedApiSource
-            : (isLanHost ? 'local' : (storedApiSource === 'local' || storedApiSource === 'prod' ? storedApiSource : autoDefaultApiSource));
+                : (storedApiSource === 'local' || storedApiSource === 'prod' ? storedApiSource : autoDefaultApiSource));
         const selectedMetaApi = effectiveApiSource === 'local' ? LOCAL_META_API : PROD_META_API;
         const API_BASE = selectedMetaApi || DEFAULT_META_API;
         const IS_MOBILE_CLIENT =
@@ -5364,15 +5406,23 @@ function getProxiedUrl(url, referer = '') {
             console.warn('[providers] Remapped removed provider', normalizedForcedProvider, '->', FORCED_PROVIDER);
         }
         const DIRECT_ONLY = (params.get('directOnly') || 'true').toLowerCase() !== 'false';
-        const URL_SEASON = Number(params.get('season') || 0);
+        const rawUrlSeason = Number(params.get('season') || 0);
         const RAW_URL_SEASON_TITLE = String(params.get('seasonTitle') || '').trim();
         const URL_SEASON_KEY = String(params.get('seasonKey') || '').trim();
-        const URL_EPISODE = Number(params.get('episode') || params.get('ep') || 0);
+        const rawUrlEpisode = Number(params.get('episode') || params.get('ep') || 0);
+        const isLegacyMoneyHeistPartRoute = String(TMDB_ID) === '71446' &&
+            rawUrlSeason > 0 && rawUrlEpisode > 13;
+        const URL_SEASON = isLegacyMoneyHeistPartRoute ? 2 : rawUrlSeason;
+        const URL_EPISODE = isLegacyMoneyHeistPartRoute ? rawUrlEpisode - 13 : rawUrlEpisode;
         const RAW_URL_EPISODE_ID = String(params.get('episodeId') || '').trim();
         const isBootSpecialsTitle = /^(specials?|ovas?|extras?|recaps?)$/i.test(RAW_URL_SEASON_TITLE);
         const isBootSeasonZeroEpisodeId = /s0e\d+/i.test(RAW_URL_EPISODE_ID);
-        const URL_SEASON_TITLE = (URL_SEASON > 0 && isBootSpecialsTitle) ? `Season ${URL_SEASON}` : RAW_URL_SEASON_TITLE;
-        const URL_EPISODE_ID = (URL_SEASON > 0 && isBootSeasonZeroEpisodeId) ? '' : RAW_URL_EPISODE_ID;
+        const URL_SEASON_TITLE = isLegacyMoneyHeistPartRoute
+            ? 'Part 2'
+            : ((URL_SEASON > 0 && isBootSpecialsTitle) ? `Season ${URL_SEASON}` : RAW_URL_SEASON_TITLE);
+        const URL_EPISODE_ID = isLegacyMoneyHeistPartRoute
+            ? ''
+            : ((URL_SEASON > 0 && isBootSeasonZeroEpisodeId) ? '' : RAW_URL_EPISODE_ID);
         const URL_ABSOLUTE_EPISODE = Number(params.get('absoluteEpisode') || 0);
         let URL_TIME = Number(params.get('t') || 0);
         const URL_DISABLE_RESUME = String(params.get('resume') || '').trim() === '0';
@@ -5520,8 +5570,9 @@ function getProxiedUrl(url, referer = '') {
         const muteStatusToast = document.getElementById('mute-status-toast');
         const muteStatusIcon = document.getElementById('mute-status-icon');
         const muteStatusText = document.getElementById('mute-status-text');
-        const fullscreenBtn = document.getElementById('fullscreenBtn');
-        const uiLockBtn = document.getElementById('uiLockBtn');
+         const fullscreenBtn = document.getElementById('fullscreenBtn');
+         const uiLockBtn = document.getElementById('uiLockBtn');
+         const lockedCursorHint = document.getElementById('locked-cursor-hint');
         const uiWatchPartyBtn = document.getElementById('uiWatchPartyBtn');
         const uiChatBtn = document.getElementById('uiChatBtn');
         const skipSegmentBtn = document.getElementById('skipSegmentBtn');
@@ -5529,7 +5580,12 @@ function getProxiedUrl(url, referer = '') {
         const seekBar = document.getElementById('seekBar');
         const seekWrapper = document.querySelector('.seek-wrapper');
         const currentTimeEl = document.getElementById('currentTime');
-        const durationTimeEl = document.getElementById('durationTime');
+         const durationTimeEl = document.getElementById('durationTime');
+         document.addEventListener('mousemove', (event) => {
+             if (!lockedCursorHint || !isUiLocked) return;
+             lockedCursorHint.style.left = `${event.clientX}px`;
+             lockedCursorHint.style.top = `${event.clientY}px`;
+         }, { passive: true });
         const pauseMediaCard = document.getElementById('pauseMediaCard');
         const pauseMediaTitle = document.getElementById('pauseMediaTitle');
         const pauseMediaDescription = document.getElementById('pauseMediaDescription');
@@ -5824,11 +5880,15 @@ function getProxiedUrl(url, referer = '') {
         let currentIsLikelyAnime = false;
         let activeProviders = [...MOVIE_PROVIDERS]; // Initialize with movie providers; refined in init() later
         // Play4u commonly exposes its first audio playlist only after the
-        // manifest is parsed. Give a fresh navigation the same explicit
-        // Hindi preference that a refreshed URL receives, instead of relying
-        // on hls.js's temporary default track.
-        let preferredAudioToken = URL_AUDIO ||
-            (String(FORCED_PROVIDER || '').toLowerCase() === 'play4u' ? 'hindi' : '');
+        // manifest is parsed. Prefer English on fresh navigation, with Hindi
+        // selected by the track-selection fallback when English is unavailable.
+         const AUDIO_PREFERENCE_STORAGE_KEY = `sv_audio_preference:${String(FORCED_PROVIDER || '').trim().toLowerCase() || 'default'}`;
+         let savedAudioPreference = '';
+         try {
+             savedAudioPreference = String(localStorage.getItem(AUDIO_PREFERENCE_STORAGE_KEY) || '').trim();
+         } catch (_) {}
+         let preferredAudioToken = savedAudioPreference || URL_AUDIO ||
+             (String(FORCED_PROVIDER || '').toLowerCase() === 'play4u' ? 'english' : '');
         function isVegamoviesPlaybackProvider() {
             return false;
         }
@@ -5926,7 +5986,10 @@ function getProxiedUrl(url, referer = '') {
         let videoLayoutObserver = null;
         let volumeSliderEl = null;
         let volumeToggleEl = null;
-        let volumeBoost = 100; // 100% to 200%
+        // Keep Extra Volume at Off (100%) while the enhancement chain applies
+        // a louder unity preset underneath. The slider remains 100–200%.
+        let volumeBoost = 100;
+        let userMutedByControl = false;
         let audioEnhancementEnabled = localStorage.getItem('pref_cinemaAudio') !== 'false';
         let audioEnhancementProfile = localStorage.getItem('pref_audioProfile') || 'cinema';
         let audioCtx = null;
@@ -5948,6 +6011,7 @@ function getProxiedUrl(url, referer = '') {
         let activeFlixhqServerName = '';
         let isSourceSwitching = false;
         let initialSeekDone = false;
+        let playbackEverStarted = false;
         let isUserSeeking = false;
         let bufferingUiTimer = null;
         let bufferingRecoveryTimer = null;
@@ -5979,6 +6043,7 @@ function getProxiedUrl(url, referer = '') {
         let currentStreamUrl = '';
         let currentStreamReferer = null;
         let startT = 0; // Global start time for continue watching resume
+        let initialResumeSeekTimer = null;
         let currentStreamProvider = '';
         let preferredEpisodeProvider = '';
         let skipInitialCanplaySeekOnce = false;
@@ -6444,9 +6509,11 @@ function getProxiedUrl(url, referer = '') {
                 night: { highPass: 70, lowShelf: -2.5, bass: -1.5, presence: 5.8, air: -1.5, width: 0.03, delay: 0.004, compression: 6.0, output: 0.96 },
             };
             const profile = profiles[audioEnhancementProfile] || profiles.cinema;
-             // Keep 100% at a strong, usable listening level while leaving
-             // the extra-volume slider available for additional headroom.
-             const outputGain = Math.max(0, Math.min(2, (volumeBoost / 100) * (enabled ? 1.75 : 1)));
+             // Keep the UI at 100%/Off, but boost actual output because many
+             // streams are mastered quietly. Extra Volume scales above this.
+             const boostMultiplier = volumeBoost > 100 ? volumeBoost / 100 : 1;
+             const baseGain = 1.9;
+             const outputGain = Math.max(0, Math.min(4, boostMultiplier * baseGain * (enabled ? 1.1 : 1)));
 
             try {
                 connectAudioEnhancementGraph(enabled);
@@ -6491,7 +6558,9 @@ function getProxiedUrl(url, referer = '') {
                 if (audioWidthGainRightNode) {
                     audioWidthGainRightNode.gain.value = enabled ? profile.width * 0.9 : 0;
                 }
-                 gainNode.gain.value = enabled ? Math.min(1.85, outputGain * profile.output) : outputGain;
+                 // Do not cap enhanced output at the normal listening level:
+                 // that made 100% and 200% produce the same gain.
+                 gainNode.gain.value = enabled ? Math.min(4, outputGain * profile.output) : outputGain;
                  if (audioCtx?.state === 'suspended') audioCtx.resume().catch(() => { });
             } catch (e) {
                 console.warn('Audio enhancement update failed:', e);
@@ -6524,7 +6593,16 @@ function getProxiedUrl(url, referer = '') {
         function rememberAudioPreference(track) {
             if (!track) return;
             const tokens = getTrackAudioTokens(track);
-            preferredAudioToken = tokens[0] || tokens[1] || tokens[2] || '';
+            // HLS manifests can expose a stale/incorrect `lang` field while
+            // the visible track name is correct. Persist the label the user
+            // actually selected before falling back to the language code.
+            const visibleTrackName = String(track?.name || track?.label || '').trim();
+            preferredAudioToken = visibleTrackName || tokens[0] || tokens[1] || tokens[2] || '';
+            try {
+                if (preferredAudioToken) {
+                    localStorage.setItem(AUDIO_PREFERENCE_STORAGE_KEY, preferredAudioToken);
+                }
+            } catch (_) {}
             syncUrlState();
         }
 
@@ -6569,7 +6647,7 @@ function getProxiedUrl(url, referer = '') {
                 const seasonNoRaw = Number(seasonRef?.seasonNo);
                 const liveSeasonTitle = String(u.searchParams.get('seasonTitle') || '').trim();
                 const isBonusSelection = hint?.seasonIndex != null ? Number(hint.seasonNo) === 0
-                    : u.searchParams.get('season') === '0' || /bonus/i.test(String(hint?.seasonTitle || liveSeasonTitle || URL_SEASON_TITLE || seasonRef?.name || ''));
+                    : u.searchParams.get('season') === '0' || /bonus|netflix[\s\-]*special/i.test(String(hint?.seasonTitle || liveSeasonTitle || URL_SEASON_TITLE || seasonRef?.name || ''));
                 const seasonNo = isBonusSelection
                     ? 0
                     : Number.isFinite(hintSeasonNo) && hintSeasonNo > 0
@@ -6768,9 +6846,11 @@ function getProxiedUrl(url, referer = '') {
              const restoreHls = hlsInst;
              play4uAutoRestoreTimer = setTimeout(() => {
                  play4uAutoRestoreTimer = null;
-                 if (hlsInst !== restoreHls || !video || video.paused ||
-                     manualQualityHeight > 0 || play4uManualQualityLevel >= 0 ||
-                     !Array.isArray(restoreHls?.levels)) return;
+                  if (hlsInst !== restoreHls || !video || video.paused ||
+                      manualQualityHeight > 0 || play4uManualQualityLevel >= 0 ||
+                      !Array.isArray(restoreHls?.levels) ||
+                      getBufferedAheadSeconds() < 30 ||
+                      Date.now() - Number(lastHlsErrorAt || 0) < 15000) return;
                  play4uRecoveryQualityActive = false;
                  const playable = restoreHls.levels
                      .map((level, index) => ({ level, index }))
@@ -6782,7 +6862,7 @@ function getProxiedUrl(url, referer = '') {
                      enforcePlay4uAutoQuality(restoreHls);
                      console.log('[hls] Play4u Auto restored highest level after playback resumed:', highest);
                  } catch (_) { }
-             }, 1800);
+              }, 15000);
          }
 
         function estimateNetworkQuality() {
@@ -7336,6 +7416,14 @@ function getProxiedUrl(url, referer = '') {
         function requestSeekToTime(targetTime, keepPlaying = true) {
             if (areSeekInteractionsBlocked()) return;
             if (!video || !isFinite(video.duration)) return;
+            // A delayed startup-resume seek must never overwrite a seek the
+            // user makes from the timeline.
+            if (initialResumeSeekTimer) {
+                clearTimeout(initialResumeSeekTimer);
+                initialResumeSeekTimer = null;
+            }
+            initialSeekDone = true;
+            skipInitialCanplaySeekOnce = false;
             const clampedTime = Math.max(0, Math.min(video.duration, Number(targetTime || 0)));
             queuedSeekTime = clampedTime;
             lastRequestedPlaybackTarget = clampedTime;
@@ -7421,10 +7509,20 @@ function getProxiedUrl(url, referer = '') {
             // generic preference here can lock the player onto the wrong track.
             if (isVegamoviesPlaybackProvider()) return;
 
-             const activeSourceProvider = String(allSources?.[currentIdx]?.provider || '').toLowerCase();
-             const isFlixHqAudio = activeSourceProvider === 'flixhq';
-             const isPlay4uAudio = activeSourceProvider === 'play4u' && !isNative;
-             const hasExplicitAudioPreference = Boolean(String(URL_AUDIO || preferredAudioToken || preferredSourceLabelMatch || '').trim());
+              const activeSourceProvider = String(allSources?.[currentIdx]?.provider || '').toLowerCase();
+              const isFlixHqAudio = activeSourceProvider === 'flixhq';
+              const isPlay4uAudio = activeSourceProvider === 'play4u' && !isNative;
+              // Older continue/resume links stored Play4u's old Hindi default
+              // as audio=hi. Treat that legacy value as no preference so a
+              // newly loaded stream can choose English when available.
+              const isLegacyPlay4uHindiDefault = false;
+             // Once Play4u has selected its first audio track, later master
+             // refreshes can reorder equivalent tracks (Hindi/Hindi 5.1).
+             // Re-selecting the reordered index restarts the audio pipeline
+             // and can produce a fatal bufferAppendError or a lost media blob.
+              const hasExplicitAudioPreference = Boolean(String(
+                 isLegacyPlay4uHindiDefault ? '' : (URL_AUDIO || preferredAudioToken || preferredSourceLabelMatch || '')
+             ).trim());
             if (isFlixHqAudio && !hasExplicitAudioPreference) {
                 return;
             }
@@ -7433,7 +7531,7 @@ function getProxiedUrl(url, referer = '') {
                 activeSourceProvider === 'justanime';
 
             // Normalize our current preference
-            let searchToken = (preferredAudioToken || '').toLowerCase();
+            let searchToken = (isLegacyPlay4uHindiDefault ? 'english' : (preferredAudioToken || '')).toLowerCase();
             // Strip common suffixes that might pollute the token
             searchToken = searchToken.replace(/\s*\(.*?\)\s*/g, '').trim();
             const anikotoMode = activeSourceProvider === 'anikoto'
@@ -7482,15 +7580,30 @@ function getProxiedUrl(url, referer = '') {
                 const n = String(t?.name || t?.label || '').toLowerCase();
                 return l === 'en' || l === 'eng' || n === 'en' || n.startsWith('en-') || n.includes('english');
             });
+            const findHindiTrackIdx = () => tracks.findIndex(t => {
+                const l = String(t?.lang || t?.language || '').toLowerCase();
+                const n = String(t?.name || t?.label || '').toLowerCase();
+                return l === 'hi' || l === 'hin' || n === 'hi' || n.startsWith('hi-') || n.includes('hindi');
+            });
 
             if (activeSourceProvider === 'anikoto' && normPref && targetIdx === -1) return;
 
-            // 3. Fallback: English (hdstream4u multi-audio streams often ship with a non-English default track)
-            if (targetIdx === -1 && (activeSourceProvider === 'hdstream4u' || String(currentStreamProvider || '').toLowerCase() === 'hdstream4u')) {
+            // 3. Fallback: English. Play4u and hdstream4u can expose Hindi as
+            // the manifest default even when an English track is available.
+            if (targetIdx === -1 && (
+                activeSourceProvider === 'play4u' ||
+                activeSourceProvider === 'hdstream4u' ||
+                String(currentStreamProvider || '').toLowerCase() === 'hdstream4u'
+            )) {
                 targetIdx = findEnglishTrackIdx();
             }
 
-            // 4. Fallback: Japanese (common for anime)
+            // 4. Fallback: Hindi when the preferred English track is absent.
+            if (targetIdx === -1) {
+                targetIdx = findHindiTrackIdx();
+            }
+
+            // 5. Fallback: Japanese (common for anime)
             if (targetIdx === -1) {
                 targetIdx = tracks.findIndex(t => {
                     const l = String(t?.lang || t?.language || '').toLowerCase();
@@ -7499,7 +7612,7 @@ function getProxiedUrl(url, referer = '') {
                 });
             }
 
-            // 5. Fallback: Default or first track
+            // 6. Fallback: Default or first track
             if (targetIdx === -1) {
                 const def = tracks.findIndex(t => isNative ? t.enabled : t.default);
                 targetIdx = def !== -1 ? def : 0;
@@ -7507,6 +7620,17 @@ function getProxiedUrl(url, referer = '') {
 
              if (targetIdx !== -1) {
                  try {
+                     // Play4u commonly exposes its default Hindi track as
+                     // index 0 only after the first media append. Selecting
+                     // that same track while hls.js still reports -1 causes
+                     // an unnecessary audio SourceBuffer switch and can
+                     // trigger a fatal startup bufferAppendError. Let hls.js
+                     // keep the provider default during startup; explicit
+                     // user language changes still switch normally later.
+                      if (isPlay4uAudio && targetIdx === 0 && hls.audioTrack < 0 &&
+                          !normPref && Number(video?.currentTime || 0) <= 1) {
+                         return;
+                     }
                      if (isPlay4uAudio && normPref && hls.audioTrack === targetIdx) {
                          hls.__svPlay4uAudioToken = normPref;
                          return;
@@ -7791,21 +7915,25 @@ if (parsedProvider.includes('hdstream')) {
                  updateAudioTracks();
              });
 
-            hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, () => {
-                const tracks = hls.audioTracks || [];
-                const sel = tracks[hls.audioTrack];
-                if (sel) {
-                    rememberAudioPreference(sel);
-                    watchPartyEmitHostControl('audio', {
+             hls.on(Hls.Events.AUDIO_TRACK_SWITCHED, () => {
+                 const tracks = hls.audioTracks || [];
+                 const sel = tracks[hls.audioTrack];
+                 if (sel) {
+                     watchPartyEmitHostControl('audio', {
                         kind: 'hls',
                         label: sel.name || sel.lang || sel.language || 'Default',
                         trackId: sel.id ?? hls.audioTrack,
                         name: sel.name || '',
-                        lang: sel.lang || sel.language || '',
-                    });
-                }
-                updateAudioTracks();
-            });
+                         lang: sel.lang || sel.language || '',
+                     });
+                 }
+                 if (String(currentStreamProvider || '').toLowerCase() === 'play4u') {
+                     setTimeout(() => {
+                         if (hls === hlsInst) svApplyPreferredAudioToHls(hls);
+                     }, 180);
+                 }
+                 updateAudioTracks();
+             });
 
             hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
                 try {
@@ -8141,6 +8269,37 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 }
 
                 if (isBufferAppend) {
+                    if (d?.fatal && !isThumbnail && hlsInst === hls) {
+                        // Restarting downloads cannot repair a failed SourceBuffer.
+                        // Reattach on the next task, after the failing append stack
+                        // has unwound, and wait for attachment before restarting.
+                        if (hls.__appendRecoveryPending) return;
+                        hls.__appendRecoveryAttempts = (hls.__appendRecoveryAttempts || 0) + 1;
+                        if (hls.__appendRecoveryAttempts > 2) {
+                            if (typeof onErrorFallback === 'function') onErrorFallback('fatal_buffer_append');
+                            return;
+                        }
+                        hls.__appendRecoveryPending = true;
+                        const recoveryTime = Math.max(0, Number(video?.currentTime || 0));
+                        const recoveryTrack = hls.audioTrack;
+                        setTimeout(() => {
+                            if (hlsInst !== hls) return;
+                            hls.once(Hls.Events.MEDIA_ATTACHED, () => {
+                                if (hlsInst !== hls) return;
+                                hls.__appendRecoveryPending = false;
+                                if (recoveryTrack >= 0) hls.audioTrack = recoveryTrack;
+                                hls.startLoad(recoveryTime);
+                            });
+                            try {
+                                hls.recoverMediaError();
+                                armFatalRecoveryTimer();
+                            } catch (_) {
+                                hls.__appendRecoveryPending = false;
+                                if (typeof onErrorFallback === 'function') onErrorFallback('fatal_buffer_append');
+                            }
+                        }, 0);
+                        return;
+                    }
                     const now = Date.now();
                     // Play4u can emit the same fatal append error several times
                     // while recoverMediaError() is still rebuilding MediaSource.
@@ -8903,7 +9062,9 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
 
         function getInitialTvPositionFromUrl(seasons) {
             const safeSeasons = Array.isArray(seasons) ? seasons : [];
-            const currentParams = new URLSearchParams(location.search);
+            // Startup helpers can rewrite the live URL using saved history
+            // before the catalog resolves. Preserve the user's original click.
+            const currentParams = new URLSearchParams(inAppEpisodeNavigation ? location.search : PARAMS_BOOT.toString());
             const useResumePosition = shouldUseContinueWatchingPositionOnBoot();
             const exactPosition = findEpisodePositionById(safeSeasons,
                 useResumePosition ? CONTINUE_ENTRY?.episodeId : currentParams.get('episodeId'));
@@ -8930,8 +9091,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             }
             const rawSeasonTitle = useResumePosition ? '' : String(currentParams.get('seasonTitle') || '').trim();
             const seasonZeroExplicit = !useResumePosition && currentParams.has('season') && Number(currentParams.get('season') || 0) === 0;
-            const specialTitleHint = /^(specials?|ovas?|extras?|recaps?)$/i.test(rawSeasonTitle);
-            const urlRequestsExtrasSeason = seasonZeroExplicit || /^(specials?|ovas?|extras?|recaps?|bonus)$/i.test(rawSeasonTitle);
+            const specialTitleHint = /^(specials?|ovas?|extras?|recaps?|netflix[\s\-]*special)$/i.test(rawSeasonTitle);
+            const urlRequestsExtrasSeason = seasonZeroExplicit || /^(specials?|ovas?|extras?|recaps?|bonus|netflix[\s\-]*special)$/i.test(rawSeasonTitle);
             const ignoreSpecialHintForNumberedSeason = specialTitleHint && currentSeason > 0;
             const hasSavedEpisodePosition =
                 Number.isFinite(RESUME_SEASON_FALLBACK) && RESUME_SEASON_FALLBACK > 0;
@@ -9066,7 +9227,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             if (!useResumePosition && urlRequestsExtrasSeason && !matchedExplicitSeasonRef) {
                 const extrasIdx = safeSeasons.findIndex((s) => {
                     const no = Number(s?.seasonNo || 0);
-                    return no <= 0 || /^(specials?|ovas?|extras?|recaps?|bonus)$/i.test(String(s?.name || '').trim());
+                    return no <= 0 || /^(specials?|ovas?|extras?|recaps?|bonus|netflix[\s\-]*special)$/i.test(String(s?.name || '').trim());
                 });
                 if (extrasIdx >= 0) {
                     si = extrasIdx;
@@ -9089,7 +9250,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 si = anikotoPartIndex;
                 matchedExplicitSeasonRef = true;
             }
-            if (hasSavedEpisodePosition && !matchedExplicitSeasonRef) {
+            if (useResumePosition && hasSavedEpisodePosition && !matchedExplicitSeasonRef) {
                 // Saved positions are keyed by season/episode number, which breaks for
                 // provider-scoped bonus rows (e.g. hdstream4u "Bonus" episodes live in
                 // the Specials season but are saved with a +1 season and an episode
@@ -9138,7 +9299,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                     // Use requested episode minus 1 as index
                     ei = currentEpisode - 1;
                 }
-            } else if (Number.isFinite(RESUME_EPISODE_FALLBACK) && RESUME_EPISODE_FALLBACK > 0) {
+            } else if (useResumePosition && Number.isFinite(RESUME_EPISODE_FALLBACK) && RESUME_EPISODE_FALLBACK > 0) {
                 const byResumeEpisodeNo = eps.findIndex((ep) => {
                     const n = Number(ep?.episode || ep?.number || ep?.episodeNum || 0);
                     return Number.isFinite(n) && n === RESUME_EPISODE_FALLBACK;
@@ -9322,7 +9483,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
         function buildSeasonDisplayNameForMenu(season, index, isAnime) {
             const seasonNo = Number(season?.seasonNo || (index + 1));
             const rawName = String(season?.name || '').trim();
-            const isGeneric = /^(season|part)\s+\d+$/i.test(rawName) && String(season?.provider || '').toLowerCase() !== 'anikoto';
+            const isGeneric = /^season\s+\d+$/i.test(rawName) && String(season?.provider || '').toLowerCase() !== 'anikoto';
             let label = rawName && !isGeneric
                 ? rawName
                 : (Number.isFinite(seasonNo) && seasonNo > 0 ? `Season ${seasonNo}` : `Season ${index + 1}`);
@@ -9916,7 +10077,9 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
         function goBackToHome() {
             try {
                 const referrer = new URL(document.referrer || '', window.location.href);
-                if (referrer.origin === window.location.origin && /\/anime\.html$/i.test(referrer.pathname)) {
+                if (referrer.origin === window.location.origin &&
+                    (/\/anime\.html$/i.test(referrer.pathname) ||
+                        /\/(?:index\.html)?$/i.test(referrer.pathname))) {
                     window.location.href = `${referrer.pathname}${referrer.search}`;
                     return;
                 }
@@ -13031,6 +13194,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             const currentlyMuted = video.muted || video.volume === 0;
             if (currentlyMuted) {
                 video.muted = false;
+                userMutedByControl = false;
                 if (video.volume === 0) video.volume = 0.5;
 
                 // On some autoplay-muted sessions, unmute must also resume the audio pipeline.
@@ -13048,6 +13212,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 Promise.resolve(video.play()).catch(() => { });
             } else {
                 video.muted = true;
+                userMutedByControl = true;
             }
 
             updateMuteIcon();
@@ -13127,6 +13292,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 const val = Math.max(0, Math.min(100, Number.parseInt(e.target.value || '0', 10)));
                 video.volume = val / 100;
                 video.muted = val === 0;
+                userMutedByControl = val === 0;
                 slider.style.setProperty('--vol-percent', `${val}%`);
                 updateMuteIcon();
                 showToast(`Volume: ${val}%`);
@@ -13263,8 +13429,12 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             const duration = video.duration;
             if (!isFinite(currentTime) || !isFinite(duration) || duration <= 0) return;
 
-            // Don't save if we are at the very beginning
-            if (currentTime < 5) return; 
+            // Regular heartbeat writes wait until playback has progressed, but
+            // forced exit writes must still record the selected episode. This
+            // is important when the user changes episodes immediately from the
+            // player menu: the new episode can legitimately still be at 0s,
+            // and the homepage uses this entry to show "Currently watching".
+            if (currentTime < 5 && !force) return;
 
             // If we are at the end (90%+ and 20s remaining), remove from continue watching
             if (currentTime / duration > 0.9 && duration - currentTime < 20) {
@@ -13284,18 +13454,43 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 ? episodeNoRaw
                 : (Number(curEpisode || 0) + 1);
             const hint = activeEpisodeSelectionHint ? activeEpisodeSelectionHint : null;
-            const continueSeasonNo = hint?.seasonNo != null && Number(hint.seasonNo) >= 0
+            const liveRoute = new URL(window.location.href).searchParams;
+            const liveRouteSeason = Number(liveRoute.get('season'));
+            const liveRouteEpisode = Number(liveRoute.get('episode') || liveRoute.get('ep'));
+            const liveRouteTitle = String(liveRoute.get('seasonTitle') || '').trim();
+            let continueSeasonNo = hint?.seasonNo != null && Number(hint.seasonNo) >= 0
                 ? Number(hint.seasonNo)
-                : (URL_SEASON > 0 ? URL_SEASON : seasonNo);
-            const continueEpisodeNo = Number(hint?.episodeNo || 0) > 0
+                : (inAppEpisodeNavigation && Number.isFinite(liveRouteSeason)
+                    ? liveRouteSeason
+                    : (URL_SEASON > 0 ? URL_SEASON : seasonNo));
+            let continueEpisodeNo = Number(hint?.episodeNo || 0) > 0
                 ? Number(hint.episodeNo)
-                : (URL_EPISODE > 0 ? URL_EPISODE : episodeNo);
+                : (inAppEpisodeNavigation && Number.isFinite(liveRouteEpisode) && liveRouteEpisode > 0
+                    ? liveRouteEpisode
+                    : (URL_EPISODE > 0 ? URL_EPISODE : episodeNo));
+            if (String(TMDB_ID) === '71446' && !hint) {
+                const providerSeason = Number(curSeason || 0) + 1;
+                if (providerSeason === 3) {
+                    continueSeasonNo = 5;
+                } else if (providerSeason === 2) {
+                    continueSeasonNo = continueEpisodeNo > 8 ? 4 : 3;
+                } else if (providerSeason === 1) {
+                    continueSeasonNo = continueEpisodeNo > 13 ? 2 : 1;
+                    if (continueEpisodeNo > 13) continueEpisodeNo -= 13;
+                }
+            }
             const continueAbsoluteEpisodeNo = Number(hint?.absoluteEpisodeNo || 0);
 
             // Capture the active display label for virtual audio tracks (e.g. Vegamovies Hindi/Tamil)
             const activeVegaLabel = (activeSatoruTrackIndex >= 0 && satoruAudioSources[activeSatoruTrackIndex]?.label)
                 ? satoruAudioSources[activeSatoruTrackIndex].label
                 : '';
+            const activeHlsAudioLabel = hlsInst && Number(hlsInst.audioTrack) >= 0
+                ? String(hlsInst.audioTracks?.[hlsInst.audioTrack]?.name ||
+                    hlsInst.audioTracks?.[hlsInst.audioTrack]?.label || '').trim()
+                : '';
+            const savedAudioLabel = activeVegaLabel || activeHlsAudioLabel ||
+                preferredAudioToken || (ANIME_MODE ? readSavedAnimeAudioMode() : '');
 
             const item = {
                 id: TMDB_ID,
@@ -13313,13 +13508,21 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 episodeNo: continueEpisodeNo,
                 seasonIndex: Number(curSeason || 0),
                 episodeIndex: Number(curEpisode || 0),
-                seasonTitle: String(hint?.seasonTitle || seasonRef?.name || '').trim(),
+                seasonTitle: String(
+                    hint?.seasonTitle ||
+                    (inAppEpisodeNavigation ? liveRouteTitle : '') ||
+                    seasonRef?.name ||
+                    ''
+                ).trim(),
                 seasonKey: String(hint?.providerAnimeId || seasonRef?.providerAnimeId || '').trim(),
                 episodeId: String(hint?.episodeId || URL_EPISODE_ID || episodeRef?.id || '').trim(),
                 absoluteEpisodeNo: Number.isFinite(continueAbsoluteEpisodeNo) && continueAbsoluteEpisodeNo > 0 ? continueAbsoluteEpisodeNo : null,
-                audio: preferredAudioToken || (ANIME_MODE ? readSavedAnimeAudioMode() : ''),
-                audioLabel: activeVegaLabel || preferredAudioToken || (ANIME_MODE ? readSavedAnimeAudioMode() : '')
-            };
+                 audio: savedAudioLabel,
+                 audioLabel: savedAudioLabel,
+                 // A forced exit (including switching episodes) records the
+                 // selected episode even when playback has not reached 5s.
+                 selectedAt: now
+             };
 
             let list = [];
             try {
@@ -17394,7 +17597,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 }
                 
                 // Fallback seek for continue watching if canplay didn't work
-                if (!URL_DISABLE_RESUME && !initialSeekDone && startT > 0 && video && !isCurrentHdstreamStream()) {
+                if (!playbackEverStarted && !URL_DISABLE_RESUME && !initialSeekDone && startT > 0 && video && !isCurrentHdstreamStream()) {
                     const duration = Number(video.duration);
                     const resumeTime = Number.isFinite(duration) && duration > 0 && startT >= duration ? 0 : startT;
                     console.log('[loadedmetadata] Fallback resume seek to:', resumeTime);
@@ -17503,6 +17706,12 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 } catch (_) { }
             });
             video.addEventListener('play', () => {
+                // Create the louder 100% output chain after the user's play
+                // gesture, when browsers allow AudioContext activation.
+                if (!audioCtx && isEnhancementCompatibleMedia()) {
+                    ensureAudioContext();
+                    updateAudioEnhancementChain();
+                }
                 watchPartyEmitHostState('play');
                 setPlayIcon(true);
                 showControlSurface();
@@ -17699,7 +17908,8 @@ video.addEventListener('canplay', (event) => {
                         // more data is available instead of immediately entering a stall.
                         const seekVideo = video;
                         const seekHls = hlsInst;
-                        setTimeout(() => {
+                        initialResumeSeekTimer = setTimeout(() => {
+                            initialResumeSeekTimer = null;
                             if (video !== seekVideo || !seekVideo || hlsInst !== seekHls) return;
                             const currentSeekTime = Number(seekVideo.currentTime || 0);
                             if (currentSeekTime >= seekTo - 0.5 && currentSeekTime <= seekTo + 15) return;
@@ -20114,6 +20324,19 @@ video.addEventListener('canplay', (event) => {
                         }
                     } catch (_) { }
                 }
+                if (effectiveMediaType === 'tv' && /^\d+$/.test(String(TMDB_ID || '')) && !Array.isArray(info?.episodeGroups)) {
+                    try {
+                        const canonical = await fetchJsonWithRetry(
+                            `${API_BASE}/info/${encodeURIComponent(TMDB_ID)}?type=tv`,
+                            10000,
+                            15000,
+                        );
+                        const canonicalPayload = canonical?.data || canonical;
+                        if (Array.isArray(canonicalPayload?.episodeGroups) && canonicalPayload.episodeGroups.length) {
+                            info = { ...info, episodeGroups: canonicalPayload.episodeGroups };
+                        }
+                    } catch (_) { }
+                }
                 effectiveMediaType = resolveMediaTypeFromInfo(info, effectiveMediaType);
                 if (URL_TITLE && String(FORCED_PROVIDER || '').toLowerCase() === 'anikoto') {
                     info = { ...info, title: URL_TITLE, name: URL_TITLE };
@@ -20122,6 +20345,10 @@ video.addEventListener('canplay', (event) => {
                     writeCachedMediaInfo(info);
                 }
                 currentMediaInfo = info;
+                // Episode-group metadata may arrive after the initial player
+                // panel is built. Rebuild the open menu so provider seasons
+                // are relabeled as Part 1, Part 2, etc. immediately.
+                if (epPanel?.classList.contains('open')) buildEpPanel(true);
                 console.log('currentMediaInfo.title:', currentMediaInfo?.title, 'TMDB_ID:', TMDB_ID);
                 if (watchPartyRole === 'host' && watchPartyRoomCode && typeof watchPartyEmitHostRouteNow === 'function') {
                     setTimeout(() => watchPartyEmitHostRouteNow(true), 100);
@@ -21350,9 +21577,25 @@ video.addEventListener('canplay', (event) => {
                                 String(episode?.id || '').trim().toLowerCase() === bonusId.toLowerCase(),
                             )) return false;
                             const nextNo = season.episodes.length + 1;
+                            const latentArchiveEpisodeUrl = String(TMDB_ID) === '262838'
+                                ? (isNetflixSpecialEpisode(sourceEpisode)
+                                    ? ({
+                                        1: 'https://archive.org/download/IGL-262838/I.G.L-NF2E1.mkv',
+                                        2: 'https://archive.org/download/IGL-262838/I.G.L-NF2E2.mkv',
+                                    }[nextNo] || '')
+                                    : ({
+                                        1: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2BE1.mkv',
+                                        2: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2BE2.mkv',
+                                        3: 'https://archive.org/download/IGL-262838/I.G.L-2BE3.mkv',
+                                        4: 'https://archive.org/download/IGL-262838/I.G.L-2BE4.mkv',
+                                    }[nextNo] || ''))
+                                : '';
                             season.episodes.push({
-                                id: bonusId,
-                                url: String(sourceEpisode?.url || sourceEpisode?.episodeId || '').trim() || bonusId,
+                                id: latentArchiveEpisodeUrl || bonusId,
+                                url: latentArchiveEpisodeUrl || String(sourceEpisode?.url || sourceEpisode?.episodeId || '').trim() || bonusId,
+                                subtitles: isNetflixSpecialEpisode(sourceEpisode) && nextNo === 1 && String(TMDB_ID) === '262838'
+                                    ? [{ label: 'English (Archive)', srclang: 'en', src: 'https://archive.org/download/IGL-262838/I.G.L-NF2E1.srt', provider: 'archive.org' }]
+                                    : (Array.isArray(sourceEpisode?.subtitles) ? sourceEpisode.subtitles : undefined),
                                 episode: nextNo,
                                 number: nextNo,
                                 episodeNum: nextNo,
@@ -21370,10 +21613,6 @@ video.addEventListener('canplay', (event) => {
                                     ? 'Netflix Special EP 1 ft. Varun Dhawan, Medha Shankr, Nishant Tanwar, Sharon Verma'
                                     : 'Netflix Special Ep 2 ft. Huma Qureshi, Krushna Abhishek, Aashish Solanki, Balraj Ghai';
                                 if (pushEpisodeToSeason(netflixSpecialSeason, bonusEpisode, swappedTitle)) {
-                                    if (netflixSpecialSeason.episodes.length === 2) {
-                                        netflixSpecialSeason.episodes[1].id = 'https://vidaraa.cc/e/FzuyETJy22qaI';
-                                        netflixSpecialSeason.episodes[1].url = 'https://vidaraa.cc/e/FzuyETJy22qaI';
-                                    }
                                     netflixAppended = true;
                                 }
                                 return;
@@ -21670,6 +21909,14 @@ video.addEventListener('canplay', (event) => {
             const hideIndiaGotLatentSeasonOne = (seasons) => String(TMDB_ID) === '262838'
                 ? (Array.isArray(seasons) ? seasons : []).filter((season) => Number(season?.seasonNo || 0) !== 1)
                 : seasons;
+            const limitIndiaGotLatentBonus = (seasons) => String(TMDB_ID) === '262838'
+                ? (Array.isArray(seasons) ? seasons : []).map((season) => {
+                    const label = String(season?.name || season?.providerTitle || '').trim();
+                    return /^bonus$/i.test(label) && Array.isArray(season?.episodes)
+                        ? { ...season, episodes: season.episodes.slice(0, 4) }
+                        : season;
+                })
+                : seasons;
             const limitBiggBossToSeason20 = (seasons) => String(TMDB_ID) === '11436'
                 ? (Array.isArray(seasons) ? seasons : []).filter((season) => Number(season?.seasonNo || 0) === 20)
                 : seasons;
@@ -21695,20 +21942,61 @@ video.addEventListener('canplay', (event) => {
                 });
             };
             const scopedProvider = getActiveEpisodeMenuProvider();
+            const applyEpisodeGroupMenuLabels = (seasons) => {
+                const groups = Array.isArray(currentMediaInfo?.episodeGroups)
+                    ? currentMediaInfo.episodeGroups.filter((group) =>
+                        /^(part|volume|netflix|special)\b/i.test(String(group?.name || '').trim()) &&
+                        Array.isArray(group?.episodes) && group.episodes.length)
+                    : [];
+                const isMoneyHeistGrouped = String(TMDB_ID) === '71446';
+                const partGroups = groups.length
+                    ? groups
+                    : (isMoneyHeistGrouped
+                        ? Array.from({ length: 5 }, (_, index) => ({ name: `Part ${index + 1}`, episodes: [{}] }))
+                        : []);
+                if (!Array.isArray(seasons)) return seasons;
+                if (!partGroups.length) return seasons.map((season) =>
+                    !currentIsLikelyAnime && Number(season.seasonNo) > 0
+                        ? { ...season, name: `Season ${season.seasonNo}`,
+                            providerTitle: `Season ${season.seasonNo}`,
+                            seasonTitle: `Season ${season.seasonNo}` }
+                        : season);
+                if (isMoneyHeistGrouped && seasons.length < partGroups.length) {
+                    const moneyHeistPartCounts = [13, 9, 8, 8, 10];
+                    return partGroups.map((group, index) => ({
+                        ...(seasons[index] || {}),
+                        seasonNo: index + 1,
+                        name: String(group?.name || `Part ${index + 1}`),
+                        providerTitle: String(group?.name || `Part ${index + 1}`),
+                        seasonTitle: String(group?.name || `Part ${index + 1}`),
+                        episodes: Array.isArray(group?.episodes) && group.episodes.length > 1
+                            ? group.episodes
+                            : (seasons[index]?.episodes || []).slice(0, moneyHeistPartCounts[index] || 0),
+                    }));
+                }
+                return seasons.map((season, index) => index < partGroups.length
+                    ? {
+                        ...season,
+                        name: String(partGroups[index]?.name || `Part ${index + 1}`),
+                        providerTitle: String(partGroups[index]?.name || `Part ${index + 1}`),
+                        seasonTitle: String(partGroups[index]?.name || `Part ${index + 1}`),
+                    }
+                    : season);
+            };
             if (scopedProvider) {
                 const scoped = providerSeasonCatalog.get(scopedProvider);
                 if (Array.isArray(scoped) && scoped.length) {
                     let providerScoped = scopedProvider === 'animesalt'
                         ? mergeMenuSeasonsBySeasonNo(scoped)
                         : scoped;
-                    return cloneAndSortMenuSeasons(limitBiggBossToSeason20(hideIndiaGotLatentSeasonOne(removeDuplicateExtrasMenuSeasons(removeMovieEntriesFromTvMenu(providerScoped), {
+                    return cloneAndSortMenuSeasons(applyEpisodeGroupMenuLabels(limitIndiaGotLatentBonus(limitBiggBossToSeason20(hideIndiaGotLatentSeasonOne(removeDuplicateExtrasMenuSeasons(removeMovieEntriesFromTvMenu(providerScoped), {
                         dropExtras: isFlixhqEpisodeMenuContext(scopedProvider),
-                    }))));
+                    }))))));
                 }
             }
-            let menuSeasons = removeDuplicateExtrasMenuSeasons(removeMovieEntriesFromTvMenu(chooseExpandedEpisodeMenuSeasons(tvSeasons)), {
+            let menuSeasons = limitIndiaGotLatentBonus(removeDuplicateExtrasMenuSeasons(removeMovieEntriesFromTvMenu(chooseExpandedEpisodeMenuSeasons(tvSeasons)), {
                 dropExtras: isFlixhqEpisodeMenuContext(),
-            });
+            }));
             // HDStream exposes its own Bonus catalog. Hide TMDB's unused
             // Specials row so it cannot be selected as a duplicate extras tab.
             const hasHdstreamProvider = [
@@ -21725,7 +22013,7 @@ video.addEventListener('canplay', (event) => {
                 if (hasHdstreamProvider && Number(season?.seasonNo || 0) <= 0 && !/bonus|netflix[\s\-]*special/i.test(seasonName)) return false;
                 return true;
             });
-            return cloneAndSortMenuSeasons(limitBiggBossToSeason20(hideIndiaGotLatentSeasonOne(menuSeasons)));
+            return cloneAndSortMenuSeasons(applyEpisodeGroupMenuLabels(limitBiggBossToSeason20(hideIndiaGotLatentSeasonOne(menuSeasons))));
         }
 
         function mergeMenuSeasonsBySeasonNo(seasons) {
@@ -21897,6 +22185,12 @@ video.addEventListener('canplay', (event) => {
             if (provider && providerAnimeId && absoluteEpisodeNo > 0) keys.push(`provider:${provider}:series:${providerAnimeId}:abs:${absoluteEpisodeNo}`);
             if (provider && providerAnimeId && seasonNo > 0 && episodeNo > 0) keys.push(`provider:${provider}:series:${providerAnimeId}:s${seasonNo}:e${episodeNo}`);
             if (seasonNo > 0 && episodeNo > 0) keys.push(`local:s${seasonNo}:e${episodeNo}`);
+            if (seasonNo <= 0 && episodeNo > 0) {
+                keys.push(`local:s0:e${episodeNo}`);
+                // Compatibility with progress saved before season-zero extras
+                // received their own local key namespace.
+                keys.push(`local:s1:e${episodeNo}`);
+            }
             return [...new Set(keys)];
         }
 
@@ -21908,11 +22202,15 @@ video.addEventListener('canplay', (event) => {
             const ep = season?.episodes?.[Number(curEpisode || 0)] || null;
             const seasonNoRaw = Number(season?.seasonNo || season?.season || season?.number);
             const epNoRaw = Number(ep?.episode || ep?.number || ep?.episodeNum);
+            const routeIsExtras = URL_SEASON === 0 &&
+                /bonus|netflix[\s\-]*special|specials?/i.test(String(URL_SEASON_TITLE || season?.name || ''));
             return getWatchedKeysForEpisodeIdentity({
                 provider: getActiveEpisodeMenuProvider() || activeMenuProvider || '',
                 providerAnimeId: season?.providerAnimeId || '',
                 episodeId: ep?.id || '',
-                seasonNo: Number.isFinite(seasonNoRaw) && seasonNoRaw > 0 ? seasonNoRaw : Number(curSeason || 0) + 1,
+                seasonNo: routeIsExtras
+                    ? 0
+                    : (Number.isFinite(seasonNoRaw) && seasonNoRaw > 0 ? seasonNoRaw : Number(curSeason || 0) + 1),
                 episodeNo: Number.isFinite(epNoRaw) && epNoRaw > 0 ? epNoRaw : Number(curEpisode || 0) + 1,
                 absoluteEpisodeNo: currentIsLikelyAnime ? getAbsoluteAnimeEpisodeNo(tvSeasons, Number(curSeason || 0), Number.isFinite(epNoRaw) && epNoRaw > 0 ? epNoRaw : Number(curEpisode || 0) + 1) : 0,
             });
@@ -23130,20 +23428,37 @@ item.innerHTML = `
                     // published catalog. Only label these when we have actual
                     // Play4u episode URLs for this season.
                     const publishedEpisodeNumbers = [];
+                    const publishedSeriesEpisodes = [];
                     for (const cached of providerEpisodeIdCache.values()) {
                         const catalog = cached?.info;
                         if (String(catalog?.tmdbId || catalog?.tmdb_id || '') !== String(TMDB_ID)) continue;
                         for (const entry of catalog?.episodes || []) {
                             const address = String(entry?.url || entry?.id || entry?.episodeId || '');
                             const match = address.match(/play4u\.[^/]+\/series\/[^/]+\/s-0*(\d+)\/ep-0*(\d+)/i);
+                            if (match) publishedSeriesEpisodes.push({
+                                season: Number(match[1]), episode: Number(match[2]),
+                            });
                             if (match && Number(match[1]) === Number(s?.seasonNo || si + 1)) {
                                 publishedEpisodeNumbers.push(Number(match[2]));
                             }
                         }
                     }
-                    if (publishedEpisodeNumbers.length && epNo > Math.max(...publishedEpisodeNumbers)) {
+                    const latestPublished = publishedSeriesEpisodes.sort((a, b) =>
+                        b.season - a.season || b.episode - a.episode)[0];
+                    if (latestPublished && Number(s?.seasonNo) > 0 &&
+                        !publishedEpisodeNumbers.includes(epNo)) {
                         item.querySelector('.ep-mark-seen-btn')?.remove();
                         item.dataset.unreleased = 'true';
+                    }
+                    if (latestPublished &&
+                        Number(s?.seasonNo || si + 1) === latestPublished.season &&
+                        epNo === latestPublished.episode &&
+                        item.dataset.unreleased !== 'true') {
+                        item.classList.add('latest-released');
+                        item.querySelector('.ep-item-thumb')?.insertAdjacentHTML(
+                            'afterbegin',
+                            '<span class="ep-new-badge">New</span>'
+                        );
                     }
                     item.dataset.ei = mapped.episodeIndex;
                     item.dataset.menuOrder = String(menuOrder++);
@@ -23169,7 +23484,7 @@ item.innerHTML = `
                     });
                     item.onclick = async () => {
                         if (item.dataset.unreleased === 'true') {
-                            showUnreleasedEpisodeDialog(Number(s?.seasonNo || si + 1), epNo, Math.max(...publishedEpisodeNumbers));
+                            showUnreleasedEpisodeDialog(Number(s?.seasonNo || si + 1), epNo, Math.max(0, ...publishedEpisodeNumbers));
                             return;
                         }
                         const menuProvider = String(
@@ -23215,17 +23530,18 @@ item.innerHTML = `
                              if (selectedImage) selectedUrl.searchParams.set('image', selectedImage);
                              ['season', 'episode', 'seasonIndex', 'seasonPart', 'seasonTitle', 'seasonKey', 'absoluteEpisode'].forEach((key) => selectedUrl.searchParams.delete(key));
                          }
-                         const selectedEpisodeNo = epNo;
-                         const isHdstreamBonus = menuProvider === 'hdstream4u' && (
-                             isBonusEpisode || /bonus/i.test(String(s?.name || ''))
-                         );
-                          if (!selectedEntryIsMovie) {
-                               selectedUrl.searchParams.set('season', isHdstreamBonus ? '0' : String(s?.seasonNo ?? si + 1));
-                              selectedUrl.searchParams.set('seasonIndex', String(si));
-                              selectedUrl.searchParams.set('seasonPart', String(Number(s?.seasonPartNo || s?.part || s?.partNo || String(s?.name || '').match(/\bpart\s*(\d+)/i)?.[1] || 0)));
-                              selectedUrl.searchParams.set('episode', String(selectedEpisodeNo));
-                               selectedUrl.searchParams.set('seasonTitle', isHdstreamBonus || isBonusEpisode ? 'Bonus' : String(s?.name || `Season ${s?.seasonNo ?? si + 1}`));
-                         }
+                          const selectedEpisodeNo = epNo;
+                          const isHdstreamBonus = menuProvider === 'hdstream4u' && (
+                              isBonusEpisode || /bonus/i.test(String(s?.name || ''))
+                          );
+                          const isNetflixSpecial = /netflix[\s\-]*special/i.test(String(s?.name || s?.providerTitle || ''));
+                           if (!selectedEntryIsMovie) {
+                                selectedUrl.searchParams.set('season', isHdstreamBonus ? '0' : String(s?.seasonNo ?? si + 1));
+                               selectedUrl.searchParams.set('seasonIndex', String(si));
+                               selectedUrl.searchParams.set('seasonPart', String(Number(s?.seasonPartNo || s?.part || s?.partNo || String(s?.name || '').match(/\bpart\s*(\d+)/i)?.[1] || 0)));
+                               selectedUrl.searchParams.set('episode', String(selectedEpisodeNo));
+                                selectedUrl.searchParams.set('seasonTitle', isNetflixSpecial ? 'Netflix Special' : (isHdstreamBonus || isBonusEpisode ? 'Bonus' : String(s?.name || `Season ${s?.seasonNo ?? si + 1}`)));
+                          }
                          selectedUrl.searchParams.set('episodeId', String(isBonusEpisode
                              ? (ep?.url || ep?.providerUrl || ep?.providerEpisodeId || ep?.watchUrl || ep?.embedUrl || ep?.link || ep?.href || ep?.id || '')
                              : (ep?.id || '')));
@@ -23240,13 +23556,44 @@ item.innerHTML = `
                              selectedUrl.searchParams.set('resume', '0');
                          }
                           epPanel.classList.remove('open');
-                          if (!selectedEntryIsMovie) {
-                              // Keep episode navigation in the existing player.
-                              // Reloading the page rebuilt the entire season list
-                              // and showed the fallback loader again.
-                              await playTvEp(target.seasonIndex, target.episodeIndex, selectedEpisodeResumeTime);
-                              return;
-                          }
+                           if (!selectedEntryIsMovie) {
+                               // Keep episode navigation in the existing player.
+                               // Reloading the page rebuilt the entire season list
+                               // and showed the fallback loader again.
+                               // This is SPA navigation, so pagehide/beforeunload
+                               // will not run. Persist the target episode
+                               // explicitly before replacing the media source.
+                               // Do not rely on saveProgress here: it can be
+                               // blocked while the previous HLS source is
+                               // being torn down.
+                               try {
+                                   const now = Date.now();
+                                   const selectedProgress = {
+                                       id: TMDB_ID,
+                                       namespace: MEDIA_NAMESPACE,
+                                       anime: ANIME_MODE || currentIsLikelyAnime,
+                                       type: MEDIA_TYPE,
+                                       title: document.getElementById('media-title')?.textContent || '',
+                                       poster: resolveMediaPosterUrl(currentMediaInfo || {}, currentCoverUrl || ''),
+                                       currentTime: selectedEpisodeResumeTime,
+                                       duration: Number(progressInfo?.duration || 0),
+                                       lastUpdated: now,
+                                       provider: menuProvider || currentStreamProvider || '',
+                                       seasonNo: Number(s?.seasonNo || si + 1),
+                                       episodeNo: Number(selectedEpisodeNo || ei + 1),
+                                       seasonIndex: Number(si),
+                                       episodeIndex: Number(ei),
+                                       seasonTitle: String(s?.name || `Season ${Number(s?.seasonNo || si + 1)}`),
+                                       episodeId: String(ep?.id || '').trim(),
+                                       selectedAt: now
+                                   };
+                                   const history = JSON.parse(localStorage.getItem('sv_continue_watching') || '[]');
+                                   const merged = window.StreamVerseStorage.mergeHistory([selectedProgress, ...(Array.isArray(history) ? history : [])]);
+                                   localStorage.setItem('sv_continue_watching', JSON.stringify(merged.slice(0, 20)));
+                               } catch (_) { }
+                               await playTvEp(target.seasonIndex, target.episodeIndex, selectedEpisodeResumeTime);
+                               return;
+                           }
                          window.location.href = selectedUrl.toString();
                         return;
                     };
@@ -23394,11 +23741,37 @@ item.innerHTML = `
             let rememberedSeason = exactMenuPosition?.seasonIndex ?? -1;
             const routeParams = new URLSearchParams(location.search);
             const routeSeason = Number(routeParams.get('season') || 0);
+            const routeEpisodeNumber = Number(routeParams.get('episode') || 0);
+            const routeAbsoluteEpisode = Number(routeParams.get('absoluteEpisode') || 0) ||
+                (String(TMDB_ID) === '71446' && routeEpisodeNumber > 13
+                    ? routeEpisodeNumber
+                    : 0);
             const routeSeasonTitle = String(routeParams.get('seasonTitle') || '').trim();
+            const routeRequestsNetflixSpecial = /netflix[\s\-]*special/i.test(routeSeasonTitle);
             const routeRequestsBonus = routeSeason === 0 || /bonus/i.test(routeSeasonTitle);
-            if (rememberedSeason < 0 && routeRequestsBonus) {
+            const groupedPartIndex = /^(?:part|netflix\s+parts?)/i.test(routeSeasonTitle)
+                ? Math.max(0, Math.min(menuSeasons.length - 1, routeSeason - 1))
+                : (routeAbsoluteEpisode > 0 && menuSeasons.some((season) => /^part\s+\d+$/i.test(String(season?.name || '')))
+                    ? (() => {
+                        let remaining = routeAbsoluteEpisode;
+                        for (let index = 0; index < menuSeasons.length; index += 1) {
+                            const count = Array.isArray(menuSeasons[index]?.episodes) ? menuSeasons[index].episodes.length : 0;
+                            if (remaining <= count) return index;
+                            remaining -= count;
+                        }
+                        return -1;
+                    })()
+                    : -1);
+            if (groupedPartIndex >= 0) {
+                rememberedSeason = groupedPartIndex;
+            }
+            if (rememberedSeason < 0 && routeRequestsNetflixSpecial) {
                 rememberedSeason = menuSeasons.findIndex((season) =>
-                    Number(season?.seasonNo || 0) <= 0 || /bonus/i.test(String(season?.name || '')),
+                    /netflix[\s\-]*special/i.test(String(season?.name || season?.providerTitle || '')),
+                );
+            } else if (rememberedSeason < 0 && routeRequestsBonus) {
+                rememberedSeason = menuSeasons.findIndex((season) =>
+                    /^bonus$/i.test(String(season?.name || season?.providerTitle || '').trim()),
                 );
             } else if (rememberedSeason < 0 && routeSeason > 0) {
                 rememberedSeason = menuSeasons.findIndex((season) => Number(season?.seasonNo || 0) === routeSeason);
@@ -23427,6 +23800,12 @@ item.innerHTML = `
                 );
                 if (preservedIndex >= 0) rememberedSeason = preservedIndex;
             }
+            if (routeRequestsNetflixSpecial) {
+                const routeSpecialIndex = menuSeasons.findIndex((season) =>
+                    /netflix[\s\-]*special/i.test(String(season?.name || season?.providerTitle || '')),
+                );
+                if (routeSpecialIndex >= 0) rememberedSeason = routeSpecialIndex;
+            }
             seasonTabs.querySelectorAll('button').forEach((button) => button.addEventListener('click', () => {
                 try { sessionStorage.setItem('streamverse:selected-season-index', button.dataset.seasonIndex); } catch (_) {}
             }));
@@ -23454,7 +23833,13 @@ item.innerHTML = `
             const currentEpisodeId = String(hintEpisodeId || activeEpisode?.id || activeEpisode?.providerEpisodeId || bootEpisodeId).trim().toLowerCase();
             const episodeRows = Array.from(epPanel.querySelectorAll('.ep-item'));
             // Select an exact ID before numeric fallbacks can claim a duplicate season-zero row.
-            const exactRow = (currentEpisodeId && episodeRows.find((el) => String(el.dataset.episodeId || '').trim().toLowerCase() === currentEpisodeId))
+            const groupedRow = String(TMDB_ID) === '71446'
+                ? episodeRows.find((el) =>
+                    Number(el.dataset.seasonIndex) === Number(si || 0) &&
+                    Number(el.dataset.episodeNumber) === Number(ei || 0) + 1)
+                : null;
+            const exactRow = groupedRow
+                || (currentEpisodeId && episodeRows.find((el) => String(el.dataset.episodeId || '').trim().toLowerCase() === currentEpisodeId))
                 || (hint && hintSeasonNo > 0 && hintEpisodeNo > 0 && episodeRows.find((el) =>
                     Number(el.dataset.seasonNo) === hintSeasonNo &&
                     Number(el.dataset.episodeNo) === hintEpisodeNo &&
@@ -24285,6 +24670,15 @@ item.innerHTML = `
 
             const forcedProviderRaw = String(FORCED_PROVIDER || '').trim().toLowerCase();
             const effectiveForcedProvider = (() => {
+                // Curated India’s Got Latent Bonus/Netflix Special episodes
+                // must use their exact Archive mapping. Provider mirrors can
+                // return the same first extra for every season-zero episode.
+                if (!currentIsLikelyAnime &&
+                    String(TMDB_ID || '').trim() === '262838' &&
+                    selectedSeasonNo === 0 &&
+                    !forcedProviderRaw) {
+                    return 'archive.org';
+                }
                 if (!currentIsLikelyAnime) return forcedProviderRaw;
                 // Only honor explicit provider locks (URL/source selection),
                 // not inferred menu/stream provider context.
@@ -24504,16 +24898,35 @@ item.innerHTML = `
                         2: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E2.mkv',
                         3: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E3.mkv',
                         4: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E4.mkv',
+                        5: 'https://archive.org/download/IGL-262838/I.G.L-2E5.mkv',
+                        6: 'https://archive.org/download/IGL-262838/I.G.L-2E6.mkv',
+                        7: 'https://archive.org/download/IGL-262838/I.G.L-2E7.mkv',
+                        8: 'https://archive.org/download/IGL-262838/I.G.L-2E8.mkv',
+                        9: 'https://archive.org/download/IGL-262838/I.G.L-2E9.mkv',
                     },
                     season2Subtitles: {
                         1: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E1.vtt',
                         2: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E2.vtt',
                         3: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E3.vtt',
                         4: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2E4.vtt',
+                        5: 'https://archive.org/download/IGL-262838/I.G.L-2E5.srt',
+                        6: 'https://archive.org/download/IGL-262838/I.G.L-2E6.srt',
+                        7: 'https://archive.org/download/IGL-262838/I.G.L-2E7.srt',
+                        9: 'https://archive.org/download/IGL-262838/I.G.L-2E9.srt',
                     },
                     bonusEpisodes: {
                         1: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2BE1.mkv',
-                        2: 'https://ia601909.us.archive.org/33/items/i.-g.-l-2-be-2/I.G.L-2BE2.mkv',
+                        2: 'https://archive.org/download/i.-g.-l-2-be-2/I.G.L-2BE2.mkv',
+                        3: 'https://archive.org/download/IGL-262838/I.G.L-2BE3.mkv',
+                        4: 'https://archive.org/download/IGL-262838/I.G.L-2BE4.mkv',
+                    },
+                    netflixSpecialEpisodes: {
+                        1: 'https://archive.org/download/IGL-262838/I.G.L-NF2E1.mkv',
+                        2: 'https://archive.org/download/IGL-262838/I.G.L-NF2E2.mkv',
+                    },
+                    netflixSpecialSubtitles: {
+                        1: 'https://archive.org/download/IGL-262838/I.G.L-NF2E1.srt',
+                        2: 'https://archive.org/download/IGL-262838/I.G.L-NF2E2.srt',
                     },
                 },
                 '838209': {
@@ -25070,12 +25483,13 @@ item.innerHTML = `
                     const seasonRef = tvSeasons?.[Number(curSeason || 0)];
                     const rawSeasonName = String(seasonRef?.name || '').trim();
                     const urlSeasonTitle = String(URL_SEASON_TITLE || '').trim();
+                    const activeSeasonTitle = inAppEpisodeNavigation ? rawSeasonName : urlSeasonTitle;
                     let seasonParam = '';
                     try { seasonParam = String(new URLSearchParams(location.search).get('season') || '').trim(); } catch (_) {}
                     const isNetflixSpecialContext =
-                        /netflix[\s\-]*special/i.test(urlSeasonTitle) ||
+                        /netflix[\s\-]*special/i.test(activeSeasonTitle) ||
                         /netflix[\s\-]*special/i.test(rawSeasonName) ||
-                        /netflix[\s\-]*special/i.test(String(URL_EPISODE_ID || ''));
+                        (!inAppEpisodeNavigation && /netflix[\s\-]*special/i.test(String(URL_EPISODE_ID || '')));
                     const isBonusContext =
                         (!isNetflixSpecialContext) && (
                         /^0$/.test(seasonParam) ||
@@ -25090,12 +25504,30 @@ item.innerHTML = `
                         // map it to a bonus/season episode row.
                         return null;
                     }
+                    if (isNetflixSpecialContext && isLatentNetflixSpecialTrack) {
+                        const episodeNo = inAppEpisodeNavigation
+                            ? Math.max(1, Number(curEpisode || 0) + 1)
+                            : Math.max(1, Number(URL_EPISODE || 0) || (Number(curEpisode || 0) + 1));
+                        const episodeUrl = fallback.netflixSpecialEpisodes?.[episodeNo];
+                        if (episodeUrl) {
+                            return {
+                                label: `${fallback.title || 'Archive'} Netflix Special EP${episodeNo} (Archive MKV)`,
+                                url: episodeUrl,
+                                isM3U8: false,
+                                isMP4: true,
+                                isEmbed: false,
+                                referer: null,
+                                isDub: false,
+                                provider: 'archive.org',
+                            };
+                        }
+                    }
                     if (isBonusContext) {
                         // Prefer the URL-requested episode number in an explicit
                         // season-0 context so a dead provider merge (which may leave
                         // the bonus catalog un-injected) still resolves the archive
                         // entry the user clicked from the homepage.
-                        const urlEpisode = Number(URL_EPISODE || 0);
+                        const urlEpisode = inAppEpisodeNavigation ? 0 : Number(URL_EPISODE || 0);
                         const episodeNo = /^0$/.test(seasonParam) && Number.isFinite(urlEpisode) && urlEpisode > 0
                             ? urlEpisode
                             : (Number(curEpisode || 0) + 1);
@@ -25167,6 +25599,14 @@ item.innerHTML = `
                 });
             };
             const getArchiveFallbackSubtitles = (fallback) => {
+                const urlSeasonTitle = String(URL_SEASON_TITLE || '').trim();
+                if (String(TMDB_ID || '').trim() === '262838' && /netflix[\s\-]*special/i.test(urlSeasonTitle)) {
+                    const episodeNo = inAppEpisodeNavigation
+                        ? Math.max(1, Number(curEpisode || 0) + 1)
+                        : Math.max(1, Number(URL_EPISODE || 0) || (Number(curEpisode || 0) + 1));
+                    const subtitleUrl = fallback.netflixSpecialSubtitles?.[episodeNo];
+                    return subtitleUrl ? [{ label: 'English (Archive)', srclang: 'en', src: subtitleUrl, provider: 'archive.org' }] : [];
+                }
                 if (!fallback?.subtitles && !fallback?.season2Subtitles) return [];
                 if (Array.isArray(fallback.subtitles)) return fallback.subtitles;
                 const currentSeasonRow = tvSeasons?.[Number(curSeason || 0)];
@@ -27143,6 +27583,7 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
             hlsFragErrorBurst = 0;
             hlsSessionIsFragile = false;
             initialSeekDone = false;
+            playbackEverStarted = false;
             if (useWarmStartResume) {
                 initialSeekDone = true;
             }
@@ -27218,9 +27659,16 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
 
             // Capture volume/mute state before teardown so we can restore it
             const savedVolume = (video && isFinite(video.volume)) ? video.volume : 1;
-            const savedMuted = video ? video.muted : false;
+            // Autoplay recovery may mute the old element temporarily. Only
+            // carry mute state across Play4u switches when the user explicitly
+            // muted it; otherwise the new title must start with audible audio.
+            const savedMuted = video ? (video.muted && userMutedByControl) : false;
 
             // Tear down previous
+            if (initialResumeSeekTimer) {
+                clearTimeout(initialResumeSeekTimer);
+                initialResumeSeekTimer = null;
+            }
             if (hlsInst) { try { hlsInst.stopLoad(); hlsInst.detachMedia(); hlsInst.destroy(); } catch (_) { } hlsInst = null; }
             clearVideoMediaSource();
             if (window.previewHlsInst) { try { window.previewHlsInst.stopLoad(); window.previewHlsInst.detachMedia(); window.previewHlsInst.destroy(); } catch (_) { } window.previewHlsInst = null; }
@@ -28282,7 +28730,8 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                         playerWrap.style.visibility = 'visible';
                     }
                 };
-                video.addEventListener('playing', () => {
+            video.addEventListener('playing', () => {
+                playbackEverStarted = true;
                     if (enforceWatchPartyPauseHold()) return;
                     revealIOSArchiveWhenReady();
                     clearMp4ErrorUiIfRecovered();
