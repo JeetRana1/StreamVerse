@@ -22,7 +22,7 @@ StreamVerse is a browser-based streaming interface built around fast discovery, 
 | | Feature | Details |
 |:--:|:--|:--|
 | 🎬 | **Multi-source playback** | HLS/M3U8, DASH, and direct MP4 playback with source switching and recovery |
-| 🔊 | **Audio controls** | Play4u audio selection, Dub/Sub switching, track persistence, and volume controls |
+| 🔊 | **Audio controls** | Audio source selection, Dub/Sub switching, track persistence, and volume controls |
 | 🧭 | **Episode navigation** | Exact episode selection, season navigation, next episode flow, and availability states |
 | ⏱️ | **Continue Watching** | Resume progress, active episode highlighting, and clear/select controls |
 | 🟢 | **Live presence** | Animated online-user count with heartbeat updates and immediate leave detection |
@@ -42,7 +42,7 @@ StreamVerse is a browser-based streaming interface built around fast discovery, 
 | **Playback** | Episode switching now stays on the exact selected episode instead of falling back to saved history |
 | **Continue Watching** | Active episodes are highlighted more reliably when returning to the homepage |
 | **Metadata** | Player season labels now match the homepage, with accurate latest and unreleased badges |
-| **Audio** | Improved Play4u audio loading, audio-track persistence, and default playback loudness |
+| **Audio** | Improved audio loading, audio-track persistence, and default playback loudness |
 | **Reliability** | Improved HLS recovery and long-playback seeking behavior |
 | **Anime** | Added Continue Watching selection, clear, clear all, and cancel controls |
 | **Interface** | Modals open at the top or center the active TV episode when progress exists |
@@ -51,7 +51,7 @@ StreamVerse is a browser-based streaming interface built around fast discovery, 
 
 - 🖥️ **Frontend:** HTML5, CSS3, and vanilla JavaScript
 - ▶️ **Playback:** Hls.js, Plyr.js, and Dash.js
-- 🎞️ **Metadata:** TMDB Meta API with fallback providers
+- 🎞️ **Metadata:** Metadata API with fallback sources
 - 🔐 **Authentication and sync:** Firebase
 - ⚙️ **Development server:** Node.js
 
