@@ -30,3 +30,7 @@ test*.html
 test*.js
 *_test.js
 duppedlogin.html
+
+tests-local/
+logs-local/
+archive-local/

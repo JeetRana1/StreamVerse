@@ -4,6 +4,18 @@
 
 StreamVerse is a premium, high-performance web application designed for streaming movies, TV shows, anime, and reading manga. Built with a focus on speed, reliability, and visual excellence, it provides a seamless cinematic experience directly in your browser.
 
+## 📝 Latest Patch Notes
+
+### v1.10.0 — December 21, 2026
+
+- Live online-user counter with animated count changes and instant leave detection.
+- Exact episode switching with more reliable Continue Watching history.
+- Consistent season labels and accurate latest/unreleased episode badges.
+- Improved Play4u audio loading, audio persistence, and playback loudness.
+- Stronger HLS recovery and seeking behavior during long playback sessions.
+- Anime Continue Watching selection, clearing, and cancellation controls.
+- Modal positioning that opens at the top or centers the active TV episode.
+
 ## ✨ Key Features
 
 - 🎥 **Multi-Source Video Player**: Advanced player supporting HLS/M3U8, DASH, and direct MP4 streams with automatic source switching.
