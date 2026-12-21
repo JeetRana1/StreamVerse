@@ -11,9 +11,11 @@
 
 <img src="./hero-banner.png" alt="StreamVerse homepage preview" width="100%">
 
-## 🌌 Overview
+## 🎬 Overview
 
 StreamVerse is a browser-based streaming interface built around fast discovery, reliable playback, and a focused dark cinematic UI. Browse movies and TV shows, watch anime, read manga, and keep your progress synced across the experience.
+
+<a id="features"></a>
 
 ## ✨ Features
 
@@ -27,6 +29,8 @@ StreamVerse is a browser-based streaming interface built around fast discovery, 
 | 🧩 | **Metadata fallback** | TMDB metadata with fallback API handling and cached catalog data |
 | 📖 | **Manga reader** | Chapter navigation with high-quality image loading |
 | 📱 | **Responsive layouts** | Desktop, mobile, and landscape-friendly controls |
+
+<a id="patch-notes"></a>
 
 ## 📝 Patch Notes
 
@@ -50,6 +54,8 @@ StreamVerse is a browser-based streaming interface built around fast discovery, 
 - 🎞️ **Metadata:** TMDB Meta API with fallback providers
 - 🔐 **Authentication and sync:** Firebase
 - ⚙️ **Development server:** Node.js
+
+<a id="getting-started"></a>
 
 ## 🚀 Getting Started
 
