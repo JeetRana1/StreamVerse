@@ -310,10 +310,11 @@ function isDevHost() {
 
 function getCurrentApiSource() {
     if (isDevHost()) return 'local';
-    const saved = String(localStorage.getItem('api_source') || '').toLowerCase();
-    const source = saved === 'local' || saved === 'prod' ? saved : getDefaultApiSource();
-    if (source === 'local') return 'local';
-    return source;
+    // Never let a saved "local" toggle break the deployed site on phones.
+    // Installed/PWA browsers can retain this value from a previous LAN
+    // session, causing production to request the user's phone at :3000.
+    if (!isDevHost()) return 'prod';
+    return 'prod';
 }
 
 let BASE_URL = getCurrentApiSource() === 'local' ? LOCAL_API : PROD_API;
