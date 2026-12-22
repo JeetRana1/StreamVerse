@@ -277,7 +277,11 @@ function toggleDescription() {
         : 'Read More <i class="fa-solid fa-chevron-down"></i>';
 }
 const IMG_BASE = 'https://image.tmdb.org/t/p/';
-const API_TIMEOUT_MS = 7000;
+// Mobile browsers and cold production API instances can take longer than a
+// desktop connection to establish TLS and receive the first response. Seven
+// seconds caused every initial homepage request to fail on phones, which then
+// incorrectly displayed the Under Construction screen.
+const API_TIMEOUT_MS = 20000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
 const CACHE_PREFIX = 'sv_cache_v2:';
 const DETAIL_CACHE_TTL_MS = 30 * 60 * 1000;
