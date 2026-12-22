@@ -2488,6 +2488,63 @@ header.scrolled {
     filter: drop-shadow(0 0 8px rgba(129, 140, 248, 0.55));
 }
 
+/* iPhone portrait modals keep their primary actions in one compact row. */
+@supports (-webkit-touch-callout: none) {
+    @media (orientation: portrait) {
+        #movie-modal .modal-action-buttons {
+            flex-direction: row;
+            flex-wrap: nowrap;
+            align-items: stretch;
+            gap: 8px;
+            width: 100%;
+        }
+
+        #movie-modal .modal-action-buttons > .btn-watch-now,
+        #movie-modal .modal-action-buttons > .btn-list:not(.btn-share) {
+            flex: 1 1 0;
+            min-width: 0;
+            padding-inline: 8px;
+            white-space: nowrap;
+        }
+
+        #movie-modal .modal-action-buttons > .btn-share {
+            flex: 0 0 48px;
+            width: 48px;
+            padding: 0;
+        }
+    }
+}
+
+/* iOS Safari can report a 980px layout viewport in portrait mode. */
+@media (orientation: portrait) and (max-width: 1100px) {
+    .active-users-counter {
+        width: 42px;
+        min-width: 42px;
+        height: 42px;
+        box-sizing: border-box;
+        justify-content: center;
+        padding: 0 !important;
+        gap: 0;
+        font-size: 0 !important;
+    }
+
+    .active-users-counter i {
+        display: none !important;
+    }
+
+    .active-users-counter b {
+        font-size: .9rem !important;
+        line-height: 1;
+    }
+}
+
+@media (max-width: 1100px) {
+    #main-header.mobile-search-open .active-users-counter,
+    #main-header.mobile-search-open .updates-header-btn {
+        display: none !important;
+    }
+}
+
 /* Portrait phones use the TMDB poster; landscape mobile keeps the desktop
    backdrop treatment so the wider layout does not lose visual coverage. */
 @media (max-width: 768px) and (orientation: landscape) {
@@ -6454,6 +6511,47 @@ body.watch-party-home-open {
 
 @media (max-width: 600px) {
     .container-header {
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    .container-header .logo {
+        min-width: 0;
+    }
+
+    .header-actions {
+        min-width: 0;
+        overflow: hidden;
+        gap: .35rem;
+    }
+
+    .header-actions .cache-clear-btn,
+    .header-actions .watch-party-header-btn,
+    #homeWatchPartyBtn,
+    #cache-clear-btn {
+        display: none !important;
+    }
+
+    .active-users-counter {
+        width: 42px;
+        min-width: 42px;
+        height: 42px;
+        box-sizing: border-box;
+        justify-content: center;
+        gap: 4px;
+        padding: 0;
+        font-size: 0;
+        white-space: nowrap;
+    }
+
+    .active-users-counter i,
+    .active-users-counter b {
+        font-size: .78rem;
+    }
+
+    .container-header {
         gap: 0.5rem;
     }
 
@@ -6864,6 +6962,16 @@ body.watch-party-home-open {
 }
 .updates-modal-card li:nth-child(even) { padding-left: 22px; }
 @media (max-width: 560px) {
+    .updates-modal {
+        place-items: start center;
+        padding: 24px 10px 10px;
+        overflow-y: auto;
+    }
+    .updates-modal-card {
+        width: 100% !important;
+        max-height: calc(100dvh - 34px);
+        box-sizing: border-box;
+    }
     .updates-modal-card h2 { padding-inline: 18px; }
     .updates-modal-card .updates-meta { padding-inline: 18px; }
     .updates-modal-card ul { padding-inline: 18px !important; grid-template-columns: 1fr; }
@@ -6873,6 +6981,31 @@ body.watch-party-home-open {
     .updates-modal-card .updates-meta { flex-wrap: wrap; gap: 8px; }
     .updates-modal-card #updates-history-btn { margin-left: 0; }
     .updates-history { padding-inline: 18px; }
+}
+
+/* Some iOS devices report a wider CSS viewport while still rendering a
+   narrow portrait layout. Keep the presence control compact there too. */
+@media (max-width: 768px) {
+    #homeWatchPartyBtn,
+    #cache-clear-btn {
+        display: none !important;
+    }
+
+    .active-users-counter {
+        width: 42px;
+        min-width: 42px;
+        height: 42px;
+        box-sizing: border-box;
+        justify-content: center;
+        gap: 4px;
+        padding: 0 !important;
+        font-size: 0 !important;
+    }
+
+    .active-users-counter i,
+    .active-users-counter b {
+        font-size: .78rem !important;
+    }
 }
 
 /* Saved ticket appearance for the homepage and media cards. */

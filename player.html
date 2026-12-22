@@ -2103,12 +2103,13 @@
         }
 
         .skip-segment-btn {
-            bottom: 120px;
+            /* Keep skip actions in the clear band above the seekbar. */
+            bottom: 156px;
             gap: 10px;
         }
 
         .next-episode-btn {
-            bottom: 180px;
+            bottom: 216px;
             /* Positioned above skip button when both active */
             gap: 12px;
         }
@@ -3697,7 +3698,8 @@
         #player-toast {
             position: fixed;
             left: 50%;
-            bottom: calc(env(safe-area-inset-bottom, 0px) + 110px);
+            /* Keep control labels above the seekbar instead of covering its thumb/track. */
+            bottom: calc(env(safe-area-inset-bottom, 0px) + 156px);
             transform: translateX(-50%) translateY(8px);
             padding: 10px 16px;
             border: 1px solid rgba(255,255,255,.12);
@@ -5828,6 +5830,24 @@ function getProxiedUrl(url, referer = '') {
         let muteStatusToastTimer = null;
 
         let _iosNativePlayerActive = false; // Tracks whether iOS native player is currently in fullscreen
+        // Native fullscreen renders the video alone, not our HTML caption overlay.
+        function beginNativeSubtitleRendering(event) {
+            if (event.target !== video) return;
+            _iosNativePlayerActive = true;
+            Array.from(video.textTracks || []).forEach((track, index) => {
+                if (!['subtitles', 'captions'].includes(track.kind)) return;
+                track.mode = index === activeSubtitleTrackIndex ? 'showing' : 'disabled';
+            });
+            renderSubtitleOverlayFromTrack(null);
+        }
+        function endNativeSubtitleRendering(event) {
+            if (event.target !== video) return;
+            const tracks = Array.from(video.textTracks || []);
+            activeSubtitleTrackIndex = tracks.findIndex(track =>
+                ['subtitles', 'captions'].includes(track.kind) && track.mode === 'showing');
+            _iosNativePlayerActive = false;
+            selectSubtitleTrack(activeSubtitleTrackIndex);
+        }
         let currentIdx = 0;
         let activePlaybackSourceUrl = '';
         let currentMediaInfo = null;
@@ -12747,7 +12767,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             const stripRenderedSubtitleMarkup = (value) => String(value || '')
                 .replace(/<\/?(i|b|u|font|c|ruby|rt|v)(?:\s+[^>]*)?>/gi, '')
                 .replace(/<[^>]+>/g, '');
-            if (!track || track.mode === 'disabled') {
+            if (_iosNativePlayerActive || video?.webkitDisplayingFullscreen ||
+                video?.webkitPresentationMode === 'fullscreen' || !track || track.mode === 'disabled') {
                 overlay.innerHTML = '';
                 overlay.style.display = 'none';
                 return;
@@ -12856,7 +12877,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
 
         function silenceNativeTracks() {
             // On iOS when the native player is active, we must NOT toggle modes as it breaks the HUD.
-            if (_iosNativePlayerActive) return;
+            if (_iosNativePlayerActive || video?.webkitDisplayingFullscreen ||
+                video?.webkitPresentationMode === 'fullscreen') return;
             if (!video || !video.textTracks) return;
 
             _suppressNativeTrackChange = true;
@@ -12882,6 +12904,13 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             
             silenceNativeTracks();
             const activeTrack = activeSubtitleTrackIndex >= 0 ? tracks[activeSubtitleTrackIndex] : null;
+            if (_iosNativePlayerActive) {
+                tracks.forEach((track, trackIndex) => {
+                    if (['subtitles', 'captions'].includes(track.kind)) {
+                        track.mode = trackIndex === activeSubtitleTrackIndex ? 'showing' : 'disabled';
+                    }
+                });
+            }
             
             renderSubtitleOverlayFromTrack(activeTrack);
             buildCaptionsMenu();
@@ -17508,6 +17537,18 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
         function bindVideoEvents() {
             if (!video || video.dataset.customBound === '1') return;
             video.dataset.customBound = '1';
+            // WebKit media presentation events must be bound to the media
+            // element itself, including replacement elements after source changes.
+            video.addEventListener('webkitbeginfullscreen', beginNativeSubtitleRendering);
+            video.addEventListener('webkitendfullscreen', endNativeSubtitleRendering);
+            video.addEventListener('webkitpresentationmodechanged', (event) => {
+                if (event.target !== video) return;
+                if (video.webkitPresentationMode === 'fullscreen' && !_iosNativePlayerActive) {
+                    beginNativeSubtitleRendering(event);
+                } else if (video.webkitPresentationMode === 'inline' && _iosNativePlayerActive) {
+                    endNativeSubtitleRendering(event);
+                }
+            });
             bindVideoSurfaceLayout();
             video.addEventListener('error', () => {
                 const err = video.error;
@@ -17617,7 +17658,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             if (video.textTracks && typeof video.textTracks.addEventListener === 'function') {
                 video.textTracks.addEventListener('addtrack', (e) => {
                     const t = e.track;
-                    if (t) t.mode = 'disabled';
+                    if (t && !_iosNativePlayerActive && !video.webkitDisplayingFullscreen &&
+                        video.webkitPresentationMode !== 'fullscreen') t.mode = 'disabled';
                     silenceNativeTracks();
                     bindSubtitleCueListeners();
                     updateCaptionsButtonVisibility();
@@ -18705,7 +18747,8 @@ video.addEventListener('canplay', (event) => {
                     button.addEventListener('click', () => {
                         const label = button.getAttribute('aria-label');
                         const toastLabel = button.id === 'muteBtn' ? 'Volume' : label;
-                        if (toastLabel && !/back to home|play or pause|skip/i.test(toastLabel)) showToast(toastLabel);
+                        const opensMenu = /^(customServerBtn|customEpisodeBtn|custom-audio-btn|captionsBtn|qualityBtn|playbackBtn|preferencesBtn|watchTogetherBtn)$/.test(button.id);
+                        if (toastLabel && !opensMenu && !/back to home|play or pause|skip/i.test(toastLabel)) showToast(toastLabel);
                     });
                 });
             }
@@ -27264,7 +27307,11 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                     const withReferer = safeReferer ? `${proxyPath}${proxyPath.includes('?') ? '&' : '?'}referer=${encodeURIComponent(safeReferer)}` : proxyPath;
                     const withCookie = cookieHeader ? `${withReferer}${withReferer.includes('?') ? '&' : '?'}cookie=${encodeURIComponent(String(cookieHeader))}` : withReferer;
                     const externalCaptions = providerName === 'play4u' && externalSubtitleTracks.length > 0;
-                    const result = withMediaProxyAuth(externalCaptions ? `${withCookie}${withCookie.includes('?') ? '&' : '?'}externalSubtitles=1` : withCookie);
+                    const subtitleTrack = externalCaptions ? externalSubtitleTracks[0] : null;
+                    const subtitleParams = subtitleTrack?.src
+                        ? `&subtitleUrl=${encodeURIComponent(String(subtitleTrack.src))}&subtitleLabel=${encodeURIComponent(String(subtitleTrack.label || 'English'))}`
+                        : '';
+                    const result = withMediaProxyAuth(externalCaptions ? `${withCookie}${withCookie.includes('?') ? '&' : '?'}externalSubtitles=1${subtitleParams}` : withCookie);
                     console.log('[StreamVerse:media-proxy] HLS url =>', result, '| withKey:', (result || '').includes('key='));
                     return result;
                 } catch (_) {
@@ -28850,8 +28897,8 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                 const key = String(e.key || '').toLowerCase();
                 const code = String(e.code || '').toLowerCase();
                 
-                const normalizedKey = key === ' ' || key === 'spacebar' || code === 'space' ? 'space' : key;
-                if (watchPartyRole === 'guest' && ['space', 'arrowleft', 'arrowright'].includes(normalizedKey)) {
+                 const normalizedKey = key === ' ' || key === 'spacebar' || code === 'space' ? 'space' : key;
+                 if (watchPartyRole === 'guest' && ['space', 'arrowleft', 'arrowright'].includes(normalizedKey)) {
                     e.preventDefault();
                     e.stopPropagation();
                     if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
