@@ -2298,15 +2298,7 @@
              rendering (::cue) so there is no double display.
         Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
-        /* Always hide Plyr's built-in caption UI Ã¢â‚¬â€ we never use it */
-        .plyr__captions,
-        .plyr__caption,
-        .plyr__video-wrapper [class*="captions"],
-        .plyr__video-wrapper [class*="caption"] {
-            display: none !important;
-            opacity: 0 !important;
-            visibility: hidden !important;
-        }
+         /* Native/WebVTT captions are used for the active track. */
 
         /* Standard cue styling if needed, otherwise rely on TextTrack.mode = 'hidden' */
 
@@ -12767,8 +12759,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             const stripRenderedSubtitleMarkup = (value) => String(value || '')
                 .replace(/<\/?(i|b|u|font|c|ruby|rt|v)(?:\s+[^>]*)?>/gi, '')
                 .replace(/<[^>]+>/g, '');
-            if (_iosNativePlayerActive || video?.webkitDisplayingFullscreen ||
-                video?.webkitPresentationMode === 'fullscreen' || !track || track.mode === 'disabled') {
+             if (_iosNativePlayerActive || video?.webkitDisplayingFullscreen ||
+                 video?.webkitPresentationMode === 'fullscreen' || !track || track.mode === 'disabled') {
                 overlay.innerHTML = '';
                 overlay.style.display = 'none';
                 return;
@@ -12885,9 +12877,10 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             const tracks = Array.from(video.textTracks);
             tracks.forEach((t, i) => {
                 const isTheActiveOne = (activeSubtitleTrackIndex >= 0 && i === activeSubtitleTrackIndex);
-                if (isTheActiveOne) {
-                    // 'hidden' is the magic mode: events fire (for our overlay) but browser doesn't draw.
-                    t.mode = 'hidden';
+                 if (isTheActiveOne) {
+                     // Desktop uses the custom overlay; iOS fullscreen uses the
+                     // native WebVTT renderer.
+                     t.mode = IS_IOS ? 'showing' : 'hidden';
                 } else {
                     t.mode = 'disabled';
                 }
