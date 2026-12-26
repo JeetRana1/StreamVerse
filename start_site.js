@@ -20,7 +20,7 @@ function detectLanIp() {
 
 const DEFAULT_SITE_PORT = 3005;
 const SITE_DIR = __dirname;
-const API_DIR = 'C:\\Users\\Jeet\\Videos\\fewfwewfd\\api.consumet.org';
+const API_DIR = 'C:\\Users\\jeetr\\Videos\\FluxiumLab';
 const ENV_PATH = path.join(SITE_DIR, '.env');
 const API_ENV_PATH = path.join(API_DIR, '.env');
 

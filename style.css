@@ -146,8 +146,21 @@ body {
     }
 }
 
+#continue-watching-section[data-has-content="false"] {
+    display: none !important;
+}
+
+/* Continue Watching is opt-in: show the section only when a card exists. */
+#continue-watching-section {
+    display: none !important;
+}
+
+#continue-watching-section:has(.continue-card) {
+    display: block !important;
+}
+
 @media (max-width: 600px) {
-    #continue-watching-section .section-title-row {
+#continue-watching-section .section-title-row {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         width: 100%;
@@ -535,8 +548,8 @@ header.scrolled {
 }
 
 .search-bar:focus-within {
-    border-color: var(--primary);
-    box-shadow: 0 0 0 1px rgba(229, 9, 20, 0.14), 0 18px 38px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.35);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 18px 38px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
     transform: translateY(-1px);
     background: rgba(10, 10, 12, 0.56);
 }
@@ -580,6 +593,8 @@ header.scrolled {
 
 #search-btn {
     order: 1;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    border-radius: 10px;
 }
 
 .search-bar .search-close-btn {
@@ -612,17 +627,46 @@ header.scrolled {
 
 .search-bar.search-expanded .search-close-btn,
 .search-bar.mobile-search-expanded .search-close-btn {
-    display: none;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     opacity: 1;
     pointer-events: auto;
 }
 
+.quality-meta-pill.quality-hd,
+.quality-meta-pill.latest-hd,
+.quality-meta-pill.quality-cam,
+.quality-meta-pill.latest-cam {
+    min-width: 38px;
+    padding: 5px 10px;
+    border-width: 1px;
+    border-radius: 999px;
+    font-size: .7rem;
+    font-weight: 900;
+    text-align: center;
+    letter-spacing: .04em;
+    box-shadow: inset 0 0 12px rgba(255,255,255,.04);
+}
+
+.quality-meta-pill.quality-hd,
+.quality-meta-pill.latest-hd {
+    background: rgba(13, 24, 42, .84) !important;
+    border-color: rgba(96, 165, 250, .82) !important;
+    color: #dbeafe !important;
+}
+
+.quality-meta-pill.quality-cam,
+.quality-meta-pill.latest-cam {
+    background: rgba(48, 12, 18, .84) !important;
+    border-color: rgba(248, 113, 113, .82) !important;
+    color: #fee2e2 !important;
+}
+
 .search-bar button:hover {
     color: #fff;
-    background: rgba(229, 9, 20, 0.22);
-    box-shadow: 0 0 18px rgba(229, 9, 20, 0.24);
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: none;
 }
 
 .genre-filter-panel {
@@ -896,6 +940,21 @@ header.scrolled {
     display: none;
     z-index: 1001;
     box-shadow: var(--shadow);
+}
+
+@media (max-width: 768px) {
+    #main-header,
+    #main-header .container,
+    #main-header .container-header {
+        overflow: visible !important;
+    }
+
+    .search-results-dropdown {
+        top: calc(100% + 12px);
+        border-radius: 14px;
+        padding-top: 0.35rem;
+        z-index: 5001;
+    }
 }
 
 .search-result-item {
@@ -1819,6 +1878,166 @@ header.scrolled {
     font-size: 0.68rem;
 }
 
+.latest-category-control {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    min-height: 34px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: rgba(22, 24, 31, 0.88);
+    color: #facc15;
+}
+
+.latest-category-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 0 11px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #f5f5f5;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.latest-category-trigger:focus-visible,
+.latest-category-menu button:focus-visible {
+    outline: 2px solid #facc15;
+    outline-offset: 2px;
+}
+
+.latest-category-chevron {
+    font-size: 0.65rem;
+    color: rgba(255, 255, 255, 0.58);
+    transition: transform 160ms ease;
+}
+
+.latest-category-control.is-open .latest-category-chevron {
+    transform: rotate(180deg);
+}
+
+.latest-category-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 80;
+    display: grid;
+    min-width: 160px;
+    padding: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    background: rgba(20, 22, 29, 0.98);
+    box-shadow: 0 16px 35px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(14px);
+}
+
+.latest-category-menu[hidden] {
+    display: none;
+}
+
+.latest-category-menu button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.78);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 750;
+    text-align: left;
+    cursor: pointer;
+}
+
+.latest-category-menu button:hover,
+.latest-category-menu button.is-selected {
+    background: rgba(250, 204, 21, 0.14);
+    color: #facc15;
+}
+
+.latest-category-menu button.is-selected::after {
+    content: '✓';
+    margin-left: auto;
+    font-size: 0.72rem;
+}
+
+.latest-category-control option {
+    background: #17191f;
+    color: #fff;
+}
+
+/* Ticket interface: keep the category control aligned with the compact
+   release-ticket treatment used by the rest of the homepage. */
+html[data-interface-style="ticket"] body.homepage-page #latest-section .section-title {
+    font-family: monospace;
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+html[data-interface-style="ticket"] body.homepage-page #latest-section .new-section-mark {
+    border-radius: 4px;
+    border-color: rgba(250, 204, 21, 0.52);
+    background: #24221b;
+    color: #fde047;
+    font-family: monospace;
+    font-size: 0.68rem;
+}
+
+html[data-interface-style="ticket"] .latest-category-control {
+    min-height: 36px;
+    border-color: rgba(250, 204, 21, 0.52);
+    border-radius: 4px;
+    background: #24221b;
+    box-shadow: none;
+}
+
+html[data-interface-style="ticket"] .latest-category-trigger {
+    min-height: 36px;
+    border-radius: 4px;
+    color: #eeeae1;
+    font-family: monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+html[data-interface-style="ticket"] .latest-category-trigger > i:first-child,
+html[data-interface-style="ticket"] .latest-category-chevron {
+    color: #fde047;
+}
+
+html[data-interface-style="ticket"] .latest-category-menu {
+    border-color: #39372e;
+    border-radius: 4px;
+    background: #171717;
+    box-shadow: 0 16px 35px rgba(0, 0, 0, 0.6);
+    backdrop-filter: none;
+}
+
+html[data-interface-style="ticket"] .latest-category-menu button {
+    border-radius: 3px;
+    color: #b8b3a8;
+    font-family: monospace;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+}
+
+html[data-interface-style="ticket"] .latest-category-menu button:hover,
+html[data-interface-style="ticket"] .latest-category-menu button.is-selected {
+    background: #302d21;
+    color: #fde047;
+}
+
 .movie-card .card-language-list {
     position: absolute;
     left: 8px;
@@ -1895,8 +2114,10 @@ header.scrolled {
 
 @media (max-width: 768px) {
     .card-rating-ring {
-        width: 48px;
-        height: 48px;
+        width: auto;
+        min-width: 58px;
+        height: 30px;
+        padding: 0 8px;
         top: 8px;
         left: 8px;
     }
@@ -3508,6 +3729,14 @@ header.scrolled {
     background: rgba(48, 12, 18, .84);
     border-color: rgba(248, 113, 113, .82);
     color: #fee2e2;
+}
+
+/* Keep card CAM badges identical to the hero CAM badge. */
+.movie-card .quality-badge.latest-cam,
+.movie-card .new-card-badge.latest-cam {
+    background: rgba(48, 12, 18, .84) !important;
+    border-color: rgba(248, 113, 113, .82) !important;
+    color: #fee2e2 !important;
 }
 
 /* Keep badges outside Latest Releases in the same compact outlined-pill
@@ -5393,6 +5622,10 @@ body.trailer-open {
 /* Keep the dropdown directly beneath the menu control on content pages. */
 #main-header .mobile-dropdown {
     right: max(1rem, calc((100vw - 1400px) / 2));
+    top: calc(100% + 8px);
+    max-height: calc(100vh - 76px);
+    overflow-y: auto;
+    z-index: 5000;
 }
 
 @media (min-width: 993px) {
@@ -6523,14 +6756,13 @@ body.watch-party-home-open {
 
     .header-actions {
         min-width: 0;
-        overflow: hidden;
+        overflow: visible;
         gap: .35rem;
     }
 
-    .header-actions .cache-clear-btn,
     .header-actions .watch-party-header-btn,
     #homeWatchPartyBtn,
-    #cache-clear-btn {
+    #homeWatchPartyBtn {
         display: none !important;
     }
 
@@ -6986,25 +7218,36 @@ body.watch-party-home-open {
 /* Some iOS devices report a wider CSS viewport while still rendering a
    narrow portrait layout. Keep the presence control compact there too. */
 @media (max-width: 768px) {
-    #homeWatchPartyBtn,
-    #cache-clear-btn {
+    #homeWatchPartyBtn {
         display: none !important;
     }
 
     .active-users-counter {
-        width: 42px;
-        min-width: 42px;
+        width: 52px;
+        min-width: 52px;
         height: 42px;
         box-sizing: border-box;
         justify-content: center;
-        gap: 4px;
+        gap: 5px;
         padding: 0 !important;
-        font-size: 0 !important;
+        font-size: .72rem !important;
+        border: 1px solid rgba(74, 222, 128, .28);
+        border-radius: 999px;
+        background: rgba(74, 222, 128, .08);
+        color: #d7fbe0;
     }
 
     .active-users-counter i,
     .active-users-counter b {
         font-size: .78rem !important;
+    }
+
+    .active-users-counter i {
+        display: inline-flex !important;
+        color: #4ade80;
+    }
+    .active-users-counter em {
+        display: none;
     }
 }
 
@@ -7596,7 +7839,7 @@ html[data-interface-style="ticket"] #main-header .search-bar button {
 
 html[data-interface-style="ticket"] #main-header .search-bar button:hover {
     background: transparent;
-    border-color: transparent;
+    border-color: rgba(255, 255, 255, .55);
     color: #fff;
     transform: none;
 }

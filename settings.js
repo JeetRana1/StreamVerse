@@ -1,5 +1,6 @@
 (() => {
     const key = 'streamverse:interface-style-v2';
+    localStorage.removeItem('streamverse:ticket-amoled-v1');
     const buttons = [...document.querySelectorAll('[data-style-choice]')];
     const apply = (style, persist = false) => {
         const selected = style === 'normal' ? 'normal' : 'ticket';
