@@ -6327,6 +6327,16 @@ function displayGrid(items, container, forcedType = null, options = {}) {
 
     renderItems.forEach((item, itemIndex) => {
         const normalizedItem = item && typeof item === 'object' ? { ...item } : item;
+        const detectedIndustry = normalizedItem && typeof normalizedItem === 'object'
+            ? String(
+                normalizedItem.industry ||
+                normalizedItem.industryName ||
+                normalizedItem.category ||
+                normalizedItem.tag ||
+                normalizedItem.country ||
+                ''
+            ).trim().toLowerCase()
+            : '';
         const provider = getItemProvider(normalizedItem);
         if (normalizedItem && typeof normalizedItem === 'object') {
             normalizedItem.provider = provider;
@@ -6358,6 +6368,9 @@ function displayGrid(items, container, forcedType = null, options = {}) {
                 }[char]));
                 return `<span class="card-language-badge"><i class="fa-solid fa-language" aria-hidden="true"></i>${safeLang}</span>`;
             }).join('')}</span>`
+            : '';
+        const industryLabel = container === latestGrid && detectedIndustry
+            ? `<span class="card-industry-badge">${detectedIndustry.replace(/\b\w/g, (char) => char.toUpperCase())}</span>`
             : '';
         const id = getCanonicalTmdbId(normalizedItem, normalizedItem.id);
         if (shouldRememberFeaturedKey) {
@@ -6406,6 +6419,7 @@ if (watchedItem) {
                  onerror="this.src='https://placehold.co/300x450/1a1a2e/e50914?text=No+Image'">
             <span class="quality-badge ${qualityClass}" data-quality-badge data-quality-keys="${keys.join(' ')}">${qualityLabel}</span>
             ${languageBadge}
+            ${industryLabel}
             ${normalizedItem.isNew ? `<span class="new-card-badge">${
                 normalizedItem.latestLabel
                     ? String(normalizedItem.latestLabel).replace(/[&<>"']/g, (char) => ({
@@ -6435,7 +6449,16 @@ if (watchedItem) {
         const modalId = normalizedItem.isPlay4uLatest && hasModalMetadataId
             ? modalMetadataId
             : id;
-        card.onclick = () => openDetails(modalId, type, modalProvider, normalizedItem);
+        card.onclick = () => {
+            // Latest Releases is not itself an industry feed. Preserve the
+            // category carried by each card so the player can choose Hindi or
+            // English correctly even when the card was opened from "Latest".
+            if (container === latestGrid && detectedIndustry) {
+                window.__svPendingIndustry = detectedIndustry;
+                try { localStorage.setItem('sv_latest_category', `industry=${detectedIndustry}`); } catch (_) {}
+            }
+            openDetails(modalId, type, modalProvider, normalizedItem);
+        };
         // Play4u cards already contain the release metadata needed to render
         // the card and open the player. Do not prefetch every card's /info
         // endpoint on hover/touch; that creates a burst of 429s and slows the
@@ -7212,9 +7235,13 @@ async function watchNow(id, type, provider = '', animeLike = false) {
     params.set('apiSource', String(apiSource || ''));
     // Preserve the homepage industry so the player can choose the matching
     // default audio track without changing explicit user selections.
-    if (latestCategory && latestCategory !== 'latest') {
-        params.set('category', String(latestCategory));
-        const categoryValue = String(latestCategory).toLowerCase();
+    const cardIndustry = String(window.__svPendingIndustry || '').trim().toLowerCase();
+    const playbackCategory = latestCategory && latestCategory !== 'latest'
+        ? String(latestCategory)
+        : (cardIndustry ? `industry=${cardIndustry}` : '');
+    if (playbackCategory) {
+        params.set('category', playbackCategory);
+        const categoryValue = playbackCategory.toLowerCase();
         if (!params.has('audio')) {
             if (categoryValue.includes('hollywood')) params.set('audio', 'english');
             else if (categoryValue.includes('bollywood') || categoryValue.includes('south') || categoryValue.includes('korean')) {
