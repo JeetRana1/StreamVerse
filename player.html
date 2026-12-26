@@ -12518,6 +12518,13 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 // track.crossOrigin is not a valid property; handled by video element
                 track.addEventListener('load', () => {
                     console.log('[sub] track loaded:', track.label);
+                    // cuechange is more reliable than video timeupdate while
+                    // hls.js is recovering from a buffer append error.
+                    track.addEventListener('cuechange', () => {
+                        if (activeSubtitleTrackIndex >= 0) {
+                            renderSubtitleOverlayFromTrack(track);
+                        }
+                    });
                     silenceNativeTracks();
                     updateCaptionsButtonVisibility();
                     buildCaptionsMenu();
@@ -12973,6 +12980,21 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                         track.mode = trackIndex === activeSubtitleTrackIndex ? 'showing' : 'disabled';
                     }
                 });
+                // Some Chromium builds fire <track>.load before cues are
+                // available. Re-select after the TextTrack reaches LOADED so
+                // the custom desktop overlay is populated without a refresh.
+                track.addEventListener('load', () => {
+                    const retry = () => {
+                        const index = Array.from(videoEl.textTracks || []).indexOf(track);
+                        if (index < 0) return;
+                        if (index === activeSubtitleTrackIndex || activeSubtitleTrackIndex < 0) {
+                            selectSubtitleTrack(index);
+                            renderSubtitleOverlayFromTrack(track);
+                        }
+                    };
+                    setTimeout(retry, 250);
+                    setTimeout(retry, 1000);
+                }, { once: true });
             }
             
             renderSubtitleOverlayFromTrack(activeTrack);
