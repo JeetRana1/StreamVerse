@@ -7211,6 +7211,13 @@ async function watchNow(id, type, provider = '', animeLike = false) {
     // default audio track without changing explicit user selections.
     if (latestCategory && latestCategory !== 'latest') {
         params.set('category', String(latestCategory));
+        const categoryValue = String(latestCategory).toLowerCase();
+        if (!params.has('audio')) {
+            if (categoryValue.includes('hollywood')) params.set('audio', 'english');
+            else if (categoryValue.includes('bollywood') || categoryValue.includes('south') || categoryValue.includes('korean')) {
+                params.set('audio', 'hindi');
+            }
+        }
     }
 
     const savePlaybackReturnState = () => {
