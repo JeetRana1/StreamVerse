@@ -6887,6 +6887,9 @@ latestCategoryMenu?.addEventListener('click', async (event) => {
     const option = event.target.closest('[data-category]');
     if (!option) return;
     latestCategory = option.dataset.category || 'latest';
+    try {
+        localStorage.setItem('sv_latest_category', latestCategory);
+    } catch (_) {}
     if (latestCategoryLabel) latestCategoryLabel.textContent = option.textContent.trim();
     latestCategoryMenu.querySelectorAll('[data-category]').forEach((item) => {
         item.classList.toggle('is-selected', item === option);

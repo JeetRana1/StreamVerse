@@ -5421,7 +5421,15 @@ function getProxiedUrl(url, referer = '') {
         let URL_TIME = Number(params.get('t') || 0);
         const URL_DISABLE_RESUME = String(params.get('resume') || '').trim() === '0';
         const URL_AUDIO = String(params.get('audio') || '').trim().toLowerCase();
-        const URL_CATEGORY = String(params.get('category') || '').trim().toLowerCase();
+        let URL_CATEGORY = String(params.get('category') || '').trim().toLowerCase();
+        // Production navigation can open the player from a cached card or a
+        // direct click before the category query parameter is attached. Keep
+        // the selected homepage industry as a same-browser fallback.
+        if (!URL_CATEGORY) {
+            try {
+                URL_CATEGORY = String(localStorage.getItem('sv_latest_category') || '').trim().toLowerCase();
+            } catch (_) {}
+        }
         const CATEGORY_AUDIO_DEFAULT =
             /(?:^|=)(?:bollywood|south|korean)(?:$|&)/i.test(URL_CATEGORY) ||
             /(?:^|=)south(?:$|&)/i.test(URL_CATEGORY)
@@ -5916,8 +5924,8 @@ function getProxiedUrl(url, referer = '') {
          // Restore that track for an existing title, but do not let a stale
          // URL preference affect a title with no resume entry.
           let preferredAudioToken = (CONTINUE_ENTRY && URL_AUDIO ? URL_AUDIO : '') ||
-              savedAudioPreference ||
               CATEGORY_AUDIO_DEFAULT ||
+              savedAudioPreference ||
               'english';
         function isVegamoviesPlaybackProvider() {
             return false;
