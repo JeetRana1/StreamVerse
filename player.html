@@ -5421,6 +5421,12 @@ function getProxiedUrl(url, referer = '') {
         let URL_TIME = Number(params.get('t') || 0);
         const URL_DISABLE_RESUME = String(params.get('resume') || '').trim() === '0';
         const URL_AUDIO = String(params.get('audio') || '').trim().toLowerCase();
+        const URL_CATEGORY = String(params.get('category') || '').trim().toLowerCase();
+        const CATEGORY_AUDIO_DEFAULT =
+            /(?:^|=)(?:bollywood|south|korean)(?:$|&)/i.test(URL_CATEGORY) ||
+            /(?:^|=)south(?:$|&)/i.test(URL_CATEGORY)
+                ? 'hindi'
+                : (/(?:^|=)hollywood(?:$|&)/i.test(URL_CATEGORY) ? 'english' : '');
 
         function getAlternateMediaType(type) {
             return String(type || '').toLowerCase() === 'tv' ? 'movie' : 'tv';
@@ -5528,7 +5534,10 @@ function getProxiedUrl(url, referer = '') {
                 const saved = JSON.parse(localStorage.getItem('streamverse:audio-state') || 'null');
                 const volume = Number(saved?.volume);
                 if (Number.isFinite(volume) && volume > 0) targetVideo.volume = Math.max(0, Math.min(1, volume));
-                if (saved && typeof saved.muted === 'boolean') targetVideo.muted = saved.muted;
+                // Only restore an explicit user mute. Older sessions could save
+                // `muted: true` after autoplay fallback, which made every new
+                // playback start silently.
+                if (saved && saved.userMuted === true) targetVideo.muted = true;
             } catch (_) { }
         }
         restoreSavedAudioState();
@@ -5894,13 +5903,22 @@ function getProxiedUrl(url, referer = '') {
         // Play4u commonly exposes its first audio playlist only after the
         // manifest is parsed. Prefer English on fresh navigation, with Hindi
         // selected by the track-selection fallback when English is unavailable.
-         const AUDIO_PREFERENCE_STORAGE_KEY = `sv_audio_preference:${String(FORCED_PROVIDER || '').trim().toLowerCase() || 'default'}`;
+         // Keep audio preference scoped to the current title. A global
+         // preference makes the Hindi/Telugu choice leak into the next movie
+         // or series. Seasons/episodes intentionally share the title key.
+         const AUDIO_PREFERENCE_STORAGE_KEY =
+             `sv_audio_preference:${MEDIA_NAMESPACE}:${MEDIA_TYPE}:${String(TMDB_ID || '').trim()}`;
          let savedAudioPreference = '';
          try {
              savedAudioPreference = String(localStorage.getItem(AUDIO_PREFERENCE_STORAGE_KEY) || '').trim();
          } catch (_) {}
-         let preferredAudioToken = savedAudioPreference || URL_AUDIO ||
-             (String(FORCED_PROVIDER || '').toLowerCase() === 'play4u' ? 'english' : '');
+         // Continue-watching links may carry the previously selected track.
+         // Restore that track for an existing title, but do not let a stale
+         // URL preference affect a title with no resume entry.
+          let preferredAudioToken = (CONTINUE_ENTRY && URL_AUDIO ? URL_AUDIO : '') ||
+              savedAudioPreference ||
+              CATEGORY_AUDIO_DEFAULT ||
+              'english';
         function isVegamoviesPlaybackProvider() {
             return false;
         }
@@ -5971,7 +5989,7 @@ function getProxiedUrl(url, referer = '') {
             hdstream4u: { watch: 60000, metaInfo: 12000 },
             // Do not let an unavailable Play4u mirror delay the HDStream fallback.
             // Fail over quickly when this source has no matching title or stream.
-            play4u: { watch: 8000, metaInfo: 8000, animeSearch: 5000, animeInfo: 8000 },
+             play4u: { watch: 2500, metaInfo: 3000, animeSearch: 3000, animeInfo: 3000 },
         };
         const getProviderTimeout = (provider, key, fallbackMs) => {
             const raw = PROVIDER_TIMEOUT_OVERRIDES?.[provider]?.[key];
@@ -6128,18 +6146,6 @@ function getProxiedUrl(url, referer = '') {
             stopProviderCountdown();
             titleEl.textContent = title;
             subEl.textContent = sub;
-            if (title === 'Searching providers...') {
-                providerCountdownDeadline = Date.now() + 3000;
-                const updateCountdown = () => {
-                    const seconds = Math.max(0, Math.ceil((providerCountdownDeadline - Date.now()) / 1000));
-                    subEl.textContent = seconds
-                        ? `Trying Play4u — switching to the next provider in ${seconds}s`
-                        : 'Switching to the next provider...';
-                    if (!seconds) stopProviderCountdown();
-                };
-                updateCountdown();
-                providerCountdownTimer = setInterval(updateCountdown, 250);
-            }
             showLoader();
         }
         let showInitialAvailabilityNotice = true;
@@ -6965,21 +6971,21 @@ function getProxiedUrl(url, referer = '') {
                 nudgeOffset: isVega ? 0.1 : (isFlixHq ? 0.04 : 0.1),
                 maxFragLookUpTolerance: isVega ? 0.05 : 0.2,
                 highBufferWatchdogPeriod: isVega ? 2 : 3,
-                 maxStarvationDelay: isThumbnail ? 4 : (isVega ? 12 : (isHdstream || isAniKoto ? 12 : (isFlixHq ? 8 : 4))),
-                 maxLoadingDelay: isThumbnail ? 4 : (isVega ? 12 : (isHdstream || isAniKoto ? 12 : (isFlixHq ? 8 : 4))),
+                  maxStarvationDelay: isThumbnail ? 4 : (isArchive ? 90 : (isVega ? 12 : (isHdstream || isAniKoto ? 12 : (isFlixHq ? 8 : 4)))),
+                  maxLoadingDelay: isThumbnail ? 4 : (isArchive ? 90 : (isVega ? 12 : (isHdstream || isAniKoto ? 12 : (isFlixHq ? 8 : 4)))),
                 // Fast, bounded retries: with server-side segment retry + cache,
                 // most transient CDN 500s resolve within the first attempt. A short
                 // client retry delay avoids multi-second stalls when one slips through.
-                 fragLoadingMaxRetry: isHdstream ? 8 : (isPlay4u ? 8 : 6),
-                 fragLoadingRetryDelay: isHdstream ? 350 : (isPlay4u ? 500 : 1000),
-                 fragLoadingMaxRetryTimeout: isHdstream || isPlay4u ? 60000 : 64000,
+                  fragLoadingMaxRetry: isArchive ? 10 : (isHdstream ? 8 : (isPlay4u ? 8 : 6)),
+                  fragLoadingRetryDelay: isArchive ? 1500 : (isHdstream ? 350 : (isPlay4u ? 500 : 1000)),
+                  fragLoadingMaxRetryTimeout: isArchive ? 180000 : (isHdstream || isPlay4u ? 60000 : 64000),
                 // The acek CDN behind hdstream4u is slow/flaky: segments can take
                 // 7-23s to download. Defaults abort fragments at 20s, which fires
                 // fragLoadTimeOut on slow-but-fine segments and drains the buffer.
                 // Give slow segments room to finish instead of killing them early.
-                  fragLoadingTimeOut: isThumbnail ? 10000 : (isArchive ? 60000 : (isHdstream || isAniKoto || isPlay4u ? 45000 : 20000)),
-                  manifestLoadingTimeOut: isThumbnail ? 8000 : (isArchive ? 30000 : (isHdstream || isAniKoto ? 60000 : 15000)),
-                  levelLoadingTimeOut: isThumbnail ? 5000 : (isArchive ? 30000 : (isHdstream || isAniKoto ? 40000 : 8000)),
+                   fragLoadingTimeOut: isThumbnail ? 10000 : (isArchive ? 180000 : (isHdstream || isAniKoto || isPlay4u ? 45000 : 20000)),
+                   manifestLoadingTimeOut: isThumbnail ? 8000 : (isArchive ? 60000 : (isHdstream || isAniKoto ? 60000 : 15000)),
+                   levelLoadingTimeOut: isThumbnail ? 5000 : (isArchive ? 60000 : (isHdstream || isAniKoto ? 40000 : 8000)),
                 // Media-proxy tokens rotate; inject the current one so manifest,
                 // level and fragment requests never carry an expired token.
                 // NB: with `progressive: true`, hls.js swaps XhrLoader for
@@ -7127,7 +7133,9 @@ function getProxiedUrl(url, referer = '') {
                 // stopLoad for small nearby seeks where the download might finish
                 // in time.
                 if (isHdstreamJump) {
-                    if (jumpDistance > 15) hlsInst.stopLoad();
+                    // Acek CDN fragments are slow. Aborting the in-flight
+                    // fragment on every seek causes a full re-buffer at the
+                    // target; HLS.js will discard stale data after the seek.
                 } else {
                     hlsInst.stopLoad();
                 }
@@ -7157,10 +7165,13 @@ function getProxiedUrl(url, referer = '') {
                  // fragment, forcing a large seek to download an unnecessary
                  // CDN segment before the target segment. Bias HDStream into
                  // the target fragment; keep the conservative anchor elsewhere.
-                 const loadAnchor = isHdstreamJump
-                     ? clampedTarget + 0.75
-                     : clampedTarget - (isFlixHqJump ? 0.35 : 0.2);
-                 hlsInst.startLoad(Math.max(0, loadAnchor));
+                 // HLS.js already retargets loading after a seek. Calling
+                 // startLoad here on Acek can create duplicate requests for
+                 // the same fragment (and two slow downloads compete).
+                 if (!isHdstreamJump) {
+                     const loadAnchor = clampedTarget - (isFlixHqJump ? 0.35 : 0.2);
+                     hlsInst.startLoad(Math.max(0, loadAnchor));
+                 }
             } catch (_) { }
         }
 
@@ -7524,6 +7535,7 @@ function getProxiedUrl(url, referer = '') {
               const activeSourceProvider = String(allSources?.[currentIdx]?.provider || '').toLowerCase();
               const isFlixHqAudio = activeSourceProvider === 'flixhq';
               const isPlay4uAudio = activeSourceProvider === 'play4u' && !isNative;
+              const isArchiveAudio = activeSourceProvider === 'archive.org' && !isNative;
               // Older continue/resume links stored Play4u's old Hindi default
               // as audio=hi. Treat that legacy value as no preference so a
               // newly loaded stream can choose English when available.
@@ -7535,9 +7547,17 @@ function getProxiedUrl(url, referer = '') {
               const hasExplicitAudioPreference = Boolean(String(
                  isLegacyPlay4uHindiDefault ? '' : (URL_AUDIO || preferredAudioToken || preferredSourceLabelMatch || '')
              ).trim());
-            if (isFlixHqAudio && !hasExplicitAudioPreference) {
-                return;
-            }
+             if (isFlixHqAudio && !hasExplicitAudioPreference) {
+                 return;
+             }
+             // Archive fMP4 masters should keep their declared default track
+             // during startup. Switching audio while the first video/audio
+             // SourceBuffers are being appended causes bufferAppendError on
+             // some Archive packages (notably Spyder/Paiyaa). Manual audio
+             // selection still works once playback is running.
+             if (isArchiveAudio && Number(video?.currentTime || 0) < 1 && !hls?.__svArchiveAudioReady) {
+                 return;
+             }
             const shouldForceOriginalTrack =
                 currentAudioSource !== 'satoru' &&
                 activeSourceProvider === 'justanime';
@@ -12078,6 +12098,39 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                             // surface as ERR_FILE_NOT_FOUND in Chromium.
                             return `data:text/vtt;charset=utf-8,${encodeURIComponent(text)}`;
                         }
+                        // Play4u may return SRT/ASS payloads from an endpoint
+                        // whose URL ends in .html. Convert by content instead
+                        // of relying on the filename, otherwise the browser
+                        // loads the track but creates no usable cues.
+                        const subtitleBody = String(text || '').trim();
+                        const looksLikeAss = /^\s*\[script info\]/i.test(subtitleBody) ||
+                            /^\s*\[events\]/im.test(subtitleBody) ||
+                            /dialogue:\s*[^,]*,\d+:\d{1,2}:\d{1,2}\.\d{1,2}/i.test(subtitleBody);
+                        const looksLikeSrt = /(?:^|\n)\s*\d+\s*\n\s*\d{1,2}:\d{2}:\d{2}[,.]\d{2,3}\s*-->/m.test(subtitleBody);
+                        if (looksLikeAss || looksLikeSrt) {
+                            const converted = looksLikeAss ? assToVtt(subtitleBody) : srtToVtt(subtitleBody);
+                            if (converted) {
+                                return `data:text/vtt;charset=utf-8,${encodeURIComponent(converted)}`;
+                            }
+                        }
+                        // Play4u sometimes returns a subtitle m3u8 first.
+                        // Resolve its first media playlist/segment through the
+                        // same proxy, then attach the actual WebVTT payload.
+                        if (/^\s*#EXTM3U\b/i.test(text)) {
+                            const child = text.split(/\r?\n/)
+                                .map((line) => line.trim())
+                                .find((line) => line && !line.startsWith('#'));
+                            if (child) {
+                                const childUrl = new URL(child, subtitleUrl).href;
+                                const childResponse = await fetch(childUrl, { cache: 'no-store' });
+                                if (childResponse.ok) {
+                                    const childText = await childResponse.text();
+                                    if (/^\s*WEBVTT\b/i.test(childText)) {
+                                        return `data:text/vtt;charset=utf-8,${encodeURIComponent(childText)}`;
+                                    }
+                                }
+                            }
+                        }
                     }
                 } catch (_) { /* use the CORS URL as a final fallback */ }
                 return subtitleUrl;
@@ -12511,7 +12564,16 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
 
                  if (String(TMDB_ID || '') === '838209' && tracks.length) {
                      bestIdx = tracks.findIndex((track) => /english|archive/i.test(`${track.label} ${track.language || ''}`));
-                }
+                 }
+                 // Play4u's English track is the canonical subtitle for Play4u
+                 // playback. Prefer it over a saved generic-English preference or
+                 // subtitles returned by another provider.
+                 if (bestIdx === -1 && currentProvider === 'play4u' && tracks.length) {
+                     bestIdx = tracks.findIndex((track) =>
+                         /english\s*\(play4u\)/i.test(String(track.label || '')) ||
+                         (/english/i.test(String(track.label || '')) && /play4u/i.test(String(track.label || '')))
+                     );
+                 }
                  const ignoreForcedPreference = currentProvider === 'anikoto' && /forced/i.test(String(preferredLabel || ''));
                  if (bestIdx === -1 && preferredLabel && !ignoreForcedPreference && tracks.length && !/^(unknown|off|)$/i.test(String(preferredLabel).trim())) {
                      bestIdx = tracks.findIndex(t => t.label === preferredLabel);
@@ -17737,6 +17799,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                     localStorage.setItem('streamverse:audio-state', JSON.stringify({
                         volume: Number(video.volume),
                         muted: Boolean(video.muted),
+                        userMuted: Boolean(userMutedByControl),
                     }));
                 } catch (_) { }
             });
@@ -20302,8 +20365,8 @@ video.addEventListener('canplay', (event) => {
                         // Provide fallback info to prevent crashes
                         info = {
                             id: TMDB_ID,
-                            title: URL_TITLE || 'Unknown Title',
-                            name: URL_TITLE || 'Unknown Title',
+                            title: URL_TITLE || (String(TMDB_ID) === '452447' ? 'Spyder' : 'Unknown Title'),
+                            name: URL_TITLE || (String(TMDB_ID) === '452447' ? 'Spyder' : 'Unknown Title'),
                             image: URL_IMAGE,
                             type: effectiveMediaType,
                             genres: [],
@@ -24900,10 +24963,10 @@ item.innerHTML = `
                 },
                 '39523': {
                     source: {
-                        label: 'Paiyaa (2010) (Archive MKV)',
-                        url: 'https://archive.org/download/39523-paiyaa/39523-paiyaa.mkv',
-                        isM3U8: false,
-                        isMP4: true,
+                        label: 'Paiyaa (2010) (Archive HLS · Tamil/Hindi)',
+                        url: 'https://ia600706.us.archive.org/10/items/39523-hls/master.m3u8',
+                        isM3U8: true,
+                        isMP4: false,
                         isEmbed: false,
                         referer: null,
                         isDub: true,
@@ -24919,7 +24982,7 @@ item.innerHTML = `
                 '452447': {
                     source: {
                         label: 'Spyder (2017) (Archive HLS · Hindi/Telugu)',
-                        url: 'https://archive.org/download/452447/master.m3u8?v=subtitle-fix-2',
+                        url: 'https://ia600106.us.archive.org/9/items/452447/master.m3u8?v=subtitle-fix-2',
                         isM3U8: true,
                         isMP4: false,
                         isEmbed: false,
@@ -26632,10 +26695,14 @@ console.log(`[${provider}] watch request completed`, {
             };
 
             // Play4u is the primary movie/TV provider; HDStream remains the fallback.
-            const shouldPreferPlay4uFirst =
-                !effectiveForcedProvider &&
-                !currentIsLikelyAnime &&
-                orderedProviders.includes('play4u');
+             // Start with HDStream for regular titles. It has the server-side
+             // fast path; waiting on Play4u first makes a dead mirror delay
+             // playback even when HDStream is immediately available.
+             const shouldPreferPlay4uFirst =
+                 !effectiveForcedProvider &&
+                 !currentIsLikelyAnime &&
+                 orderedProviders.includes('play4u') &&
+                 !orderedProviders.includes('hdstream4u');
             const shouldPreferHdstreamFirst =
                 !effectiveForcedProvider &&
                 !currentIsLikelyAnime &&
@@ -26664,18 +26731,19 @@ console.log(`[${provider}] watch request completed`, {
                 // Finish the preferred provider scan before selecting a
                 // fallback so the player never changes providers mid-startup.
                 const primaryProvider = shouldPreferPlay4uFirst ? 'play4u' : 'hdstream4u';
-                const primaryPromise = processProvider(primaryProvider)
-                    .catch((e) => console.warn(`[${primaryProvider}] background error:`, e?.message || e));
-                const fallbackProviders = orderedProviders.filter((p) => p !== primaryProvider);
-                await primaryPromise;
+                 const fallbackProviders = orderedProviders.filter((p) => p !== primaryProvider);
+                 // Race providers instead of waiting for the preferred source
+                 // to time out. The first usable source can begin playback
+                 // while slower/dead mirrors continue in the background.
+                 await Promise.all([
+                     processProvider(primaryProvider),
+                     ...fallbackProviders.map((p) => processProvider(p)),
+                 ].map((promise) => promise.catch((e) => {
+                     console.warn('[provider race] failed:', e?.message || e);
+                 })));
 
-                 if (allSources.length === 0 && !(play4uUnavailableEpisode && effectiveForcedProvider === 'play4u')) {
-                     await Promise.all(fallbackProviders.map((p) => processProvider(p)));
-                 } else if (primaryProvider === 'play4u') {
-                     // Play4u remains authoritative when it returns a source.
-                 } else {
-                     // No background provider should replace the selected stream.
-                 }
+                  // Both providers were already raced above; do not run a
+                  // second sequential fallback pass.
 
                 // hdstream4u failed — try anime providers as automatic fallback.
                 // Many TV shows (e.g. Doraemon, Shinchan) are anime but aren't
@@ -27258,6 +27326,18 @@ console.log(`[${provider}] watch request completed`, {
                 if (/^\/(?:proxy|utils\/proxy|m3u8-proxy)(?:[/?]|$)/i.test(rawUrl)) return rawUrl;
             }
             if (providerName === 'archive.org') {
+                // Archive HLS child playlists do not send CORS headers.
+                // Proxy the master through the HLS gateway so relative
+                // 0/, Hindi/, and Tamil/ playlists are rewritten through
+                // the same origin as the player.
+                if (/\.m3u8(?:[?#]|$)/i.test(rawUrl)) {
+                    try {
+                        const parsedHls = new URL(rawUrl);
+                        const hlsProxyOrigin = getProxyGatewayOrigin(activeApiBase || API_BASE);
+                        const hlsProxy = `${hlsProxyOrigin}/proxy/hls/${parsedHls.host}${parsedHls.pathname}${parsedHls.search}`;
+                        return withMediaProxyAuth(hlsProxy);
+                    } catch (_) { }
+                }
                 // Archive MKVs need the backend range proxy directly. Do not
                 // send them through the page/Cloudflare media proxy first.
                 const mediaProxyOrigin = getProxyGatewayOrigin(activeApiBase || API_BASE);
@@ -27299,7 +27379,13 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                         : `${mediaProxyOrigin}/proxy/hls/${parsed.host}${parsed.pathname}${parsed.search}`;
                     const withReferer = safeReferer ? `${proxyPath}${proxyPath.includes('?') ? '&' : '?'}referer=${encodeURIComponent(safeReferer)}` : proxyPath;
                     const withCookie = cookieHeader ? `${withReferer}${withReferer.includes('?') ? '&' : '?'}cookie=${encodeURIComponent(String(cookieHeader))}` : withReferer;
-                    const externalCaptions = providerName === 'play4u' && externalSubtitleTracks.length > 0;
+                    // Attach Play4u subtitles as normal local <track> elements.
+                    // Injecting the same subtitle into the HLS master creates a
+                    // duplicate "English (play4u)" rendition; hls.js can show
+                    // that menu item but cannot reliably populate its cues
+                    // after a MediaSource recovery. The standalone track is
+                    // converted to WebVTT and remains selectable.
+                    const externalCaptions = false;
                     const subtitleTrack = externalCaptions ? externalSubtitleTracks[0] : null;
                     const subtitleParams = subtitleTrack?.src
                         ? `&subtitleUrl=${encodeURIComponent(String(subtitleTrack.src))}&subtitleLabel=${encodeURIComponent(String(subtitleTrack.label || 'English'))}`
@@ -27410,7 +27496,13 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                 Number(pendingSourceSwitchTime || 0),
             );
             pendingSourceSwitchTime = 0;
-            const useWarmStartResume = sourceProvider === 'flixhq' && resumeTargetTime > 600;
+            // Archive fMP4 segments are large enough that starting directly at
+            // a resumed timestamp can request multiple video/audio fragments
+            // before MediaSource has initialized. Start at zero, then seek once
+            // the first buffer is established.
+            const useWarmStartResume =
+                (sourceProvider === 'flixhq' && resumeTargetTime > 600) ||
+                (sourceProvider === 'archive.org' && resumeTargetTime > 30);
             let nextSourceFallbackUsed = false;
             const anikotoSource = sourceProvider === 'anikoto' ? allSources?.[srcIdx] : null;
             const anikotoIdentity = anikotoSource ? getAnikotoSourceIdentity(anikotoSource) : '';
@@ -28247,7 +28339,9 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                     }
                  }, String(FORCED_PROVIDER || currentStreamProvider || '').toLowerCase().includes('anikoto')
                      ? 30000
-                     : (String(currentStreamProvider || '').toLowerCase().includes('hdstream') ? 60000 : 18000));
+                     : (String(currentStreamProvider || '').toLowerCase().includes('archive')
+                         ? 120000
+                         : (String(currentStreamProvider || '').toLowerCase().includes('hdstream') ? 60000 : 18000)));
                 const clearHlsStartupWatchdog = () => {
                     clearTimeout(hlsStartupWatchdog);
                     video && video.removeEventListener('timeupdate', markHlsProgress);
@@ -28258,10 +28352,15 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                 hlsInst = svCreateHlsInstance(effectiveStartTime, false, currentStreamProvider);
                 // Plyr clones the original video during setup. Initialize it before
                 // attaching the single-use MediaSource URL for this single-quality stream.
+                // Archive fMP4 playlists need Plyr to bind to the original
+                // video element before MediaSource attaches. Spyder already
+                // used this path; Paiyaa has the same Archive HLS structure.
                 const isSpyderArchive = sourceProvider === 'archive.org' && String(TMDB_ID) === '452447';
-                if (isSpyderArchive) initPlyr();
+                const isPaiyaaArchive = sourceProvider === 'archive.org' && String(TMDB_ID) === '39523';
+                const isArchiveFmp4 = isSpyderArchive || isPaiyaaArchive;
+                if (isArchiveFmp4) initPlyr();
                 svAttachHlsListeners(hlsInst, effectiveStartTime, () => {
-                    if (!isSpyderArchive) initPlyr();
+                    if (!isArchiveFmp4) initPlyr();
                     if (useWarmStartResume && resumeTargetTime > 0) {
                         setTimeout(() => {
                             if (!video || !isFinite(video.duration)) return;

@@ -15,7 +15,7 @@
     <meta name="twitter:title" content="StreamVerse | Unlimited Movies & TV Shows">
     <meta name="twitter:description" content="Watch your favorite movies and TV shows for free in high quality with multi-audio support.">
     <meta name="twitter:image" content="https://stream-verse-sable.vercel.app/logo.png">
-    <link rel="stylesheet" href="style.css?v=2.10">
+    <link rel="stylesheet" href="style.css?v=2.23">
     <link rel="stylesheet" href="episode-rating.css?v=6">
     <link rel="prefetch" href="/login.html" as="document">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -70,8 +70,8 @@
                     <i class="fa-solid fa-user-group"></i>
                     <span>Watch Together</span>
                 </button>
-                <span class="active-users-counter" id="active-users-counter" title="Users currently online">
-                    <i class="fa-solid fa-user-group"></i> <b>1</b> online
+                <span class="active-users-counter" id="active-users-counter" title="Users currently online" aria-label="1 user online" aria-live="polite">
+                    <i class="fa-solid fa-user-group" aria-hidden="true"></i><b>1</b><em>online</em>
                 </span>
                 <button type="button" class="updates-header-btn" id="updates-header-btn" title="What's new" aria-label="What's new"><i class="fa-solid fa-bullhorn"></i></button>
                 <div class="search-bar" id="search-container">
@@ -122,9 +122,12 @@
             <button type="button" class="updates-modal-close" id="updates-modal-close" aria-label="Close updates"><i class="fa-solid fa-xmark"></i></button>
             <span class="updates-kicker"><i class="fa-solid fa-sparkles"></i> STREAMVERSE / RELEASES</span>
             <h2 id="updates-title">StreamVerse Patch Notes</h2>
-            <div class="updates-meta"><span class="updates-version">v1.10.0</span><time datetime="2026-12-21">December 21, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
+            <div class="updates-meta"><span class="updates-version">v1.11.0</span><time datetime="2026-12-26">December 26, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
             <div class="updates-status"><span></span> SYSTEM UPDATE <strong>READY</strong></div>
             <ul>
+                <li><i class="fa-solid fa-bolt"></i><span>Online-user presence now refreshes every two seconds and removes disconnected sessions much faster.</span></li>
+                <li><i class="fa-solid fa-globe"></i><span>Industry categories now choose smarter default audio: Hindi for Bollywood, South, and Korean titles; English for Hollywood.</span></li>
+                <li><i class="fa-solid fa-closed-captioning"></i><span>Fixed duplicate Play4u subtitle tracks and improved subtitle loading after HLS recovery.</span></li>
                 <li><i class="fa-solid fa-users"></i><span>Added a live online-user counter with instant leave detection and animated count changes.</span></li>
                 <li><i class="fa-solid fa-play"></i><span>Episode switching now stays on the exact selected episode without falling back to saved history.</span></li>
                 <li><i class="fa-solid fa-clock-rotate-left"></i><span>Continue Watching now reliably highlights the active episode when returning home.</span></li>
@@ -205,7 +208,21 @@
             <!-- Latest on Play4u -->
             <section class="row-section" id="latest-section" style="display: none;">
                 <div class="section-title-row">
-                    <h2 class="section-title"><span class="new-section-mark"><i class="fa-solid fa-bolt"></i> New</span><span class="section-heading-label"><i class="fa-solid fa-clock-rotate-left"></i>Latest Releases</span></h2>
+                    <h2 class="section-title"><span class="new-section-mark"><i class="fa-solid fa-bolt"></i> New</span><span class="section-heading-label">Latest Releases</span></h2>
+                    <div class="latest-category-control" id="latest-category-control">
+                        <button type="button" class="latest-category-trigger" id="latest-category-trigger" aria-haspopup="menu" aria-expanded="false">
+                            <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
+                            <span id="latest-category-label">Latest</span>
+                            <i class="fa-solid fa-chevron-down latest-category-chevron" aria-hidden="true"></i>
+                        </button>
+                        <div class="latest-category-menu" id="latest-category-menu" role="menu" hidden>
+                            <button type="button" role="menuitem" data-category="latest" class="is-selected">Latest</button>
+                            <button type="button" role="menuitem" data-category="industry=hollywood">Hollywood</button>
+                            <button type="button" role="menuitem" data-category="industry=bollywood">Bollywood</button>
+                            <button type="button" role="menuitem" data-category="tag=south">South</button>
+                            <button type="button" role="menuitem" data-category="industry=korean">Korean</button>
+                        </div>
+                    </div>
                 </div>
                 <div class="movie-grid" id="latest-grid"></div>
                 <div class="latest-actions">
@@ -313,7 +330,7 @@
     <script src="/config.js"></script>
     <script src="preferences.js"></script>
     <script src="play4u-quality.js"></script>
-    <script src="script.js?v=4.04"></script>
+    <script src="script.js?v=4.13"></script>
     
 </body>
 

@@ -423,8 +423,13 @@ const trendingGrid = document.getElementById('trending-grid');
 const latestGrid = document.getElementById('latest-grid');
 const latestSection = document.getElementById('latest-section');
 const latestMoreBtn = document.getElementById('latest-more-btn');
+const latestCategoryControl = document.getElementById('latest-category-control');
+const latestCategoryTrigger = document.getElementById('latest-category-trigger');
+const latestCategoryMenu = document.getElementById('latest-category-menu');
+const latestCategoryLabel = document.getElementById('latest-category-label');
 let latestPage = 1;
 let latestItems = [];
+let latestCategory = 'latest';
 let latestLoadInFlight = false;
 let latestLoadController = null;
 const popularTvGrid = document.getElementById('popular-tv-grid');
@@ -446,7 +451,7 @@ const updatesModal = document.getElementById('updates-modal');
 const updatesModalClose = document.getElementById('updates-modal-close');
 // Keep this in sync with the version shown in the patch-notes modal so each
 // new release opens the update notice once for returning visitors.
-const UPDATES_VERSION = '1.10.0';
+const UPDATES_VERSION = '1.11.0';
 const openUpdates = () => { updatesModal?.classList.add('active'); updatesModal?.setAttribute('aria-hidden', 'false'); };
 const closeUpdates = () => { updatesModal?.classList.remove('active'); updatesModal?.setAttribute('aria-hidden', 'true'); localStorage.setItem('streamverse:updates-seen', UPDATES_VERSION); };
 updatesHeaderBtn?.addEventListener('click', openUpdates);
@@ -544,6 +549,31 @@ function rememberPlay4uPage(items) {
         badge.classList.toggle('latest-hd', quality === 'HD');
         badge.classList.toggle('latest-cam', quality === 'CAM');
     });
+}
+const hdhubQualityMemory = new Map();
+async function enrichHdhubQualities(items) {
+    const candidates = (items || []).filter(item => item && (item.title || item.name));
+    await Promise.all(candidates.map(async item => {
+        const title = String(item.title || item.name);
+        const year = String(item.release_date || item.first_air_date || '').slice(0, 4);
+        const key = `${title.toLowerCase()}|${year}`;
+        if (!hdhubQualityMemory.has(key)) {
+            try {
+                const url = `${BASE_URL.replace('/meta/tmdb', '')}/catalog/hdhub4u/quality?title=${encodeURIComponent(title)}&year=${encodeURIComponent(year)}`;
+                const result = await fetchJson(url, 8000);
+                hdhubQualityMemory.set(key, result?.quality || null);
+            } catch (_) { hdhubQualityMemory.set(key, null); }
+        }
+        const quality = hdhubQualityMemory.get(key);
+        if (!quality) return;
+        for (const badge of document.querySelectorAll('[data-quality-keys]')) {
+            const keys = badge.dataset.qualityKeys.split(' ');
+            if (!qualityKeys(item, getType(item)).some(k => keys.includes(k))) continue;
+            badge.textContent = quality;
+            badge.classList.remove('quality-unknown', 'quality-pending', 'latest-hd', 'latest-cam');
+            badge.classList.add(quality === 'CAM' ? 'latest-cam' : 'latest-hd');
+        }
+    }));
 }
 const cardHydrationsInFlight = new WeakSet();
 const similarMemoryCache = new Map();
@@ -680,11 +710,13 @@ function startActiveUsersCounter() {
                     badge.classList.add(count > previous ? 'users-count-up' : 'users-count-down');
                 }
                 value.textContent = String(count);
+                badge.setAttribute('aria-label', `${count} ${count === 1 ? 'user' : 'users'} online`);
             }
         } catch (_) { }
     };
     beat();
-    setInterval(beat, 15000);
+    // Poll frequently so every already-open page reflects joins/leaves quickly.
+    setInterval(beat, 2000);
     window.addEventListener('pagehide', () => {
         try {
             navigator.sendBeacon(endpoint.replace('/heartbeat', '/leave'),
@@ -1033,6 +1065,9 @@ function writeDetailCache(id, type, provider = '', data) {
 let continueWatchingLoadVersion = 0;
 async function loadContinueWatching() {
     if (!continueWatchingGrid || !continueWatchingSection) return;
+    // Hide immediately while history is being refreshed. This prevents an
+    // empty heading/spinner from flashing after Clear All.
+    continueWatchingSection.style.setProperty('display', 'none', 'important');
     const loadVersion = ++continueWatchingLoadVersion;
     // Refresh the shared history before reading localStorage. Rendering the
     // stale snapshot first can leave only the "Show more" tile visible while
@@ -1047,7 +1082,7 @@ async function loadContinueWatching() {
 
     const raw = localStorage.getItem('sv_continue_watching');
     if (!raw) {
-        continueWatchingSection.style.display = 'none';
+        continueWatchingSection.style.setProperty('display', 'none', 'important');
         updateContinueWatchingControls(0);
         return;
     }
@@ -1066,7 +1101,7 @@ async function loadContinueWatching() {
         continueRenderSignature = signature;
 
         if (validItems.length === 0) {
-            continueWatchingSection.style.display = 'none';
+            continueWatchingSection.style.setProperty('display', 'none', 'important');
             continueWatchingGrid.innerHTML = '';
             updateContinueWatchingControls(0);
             return;
@@ -1218,13 +1253,13 @@ function toggleContinueSelection(item) {
 function renderContinueWatching(items) {
     if (!Array.isArray(items) || items.length === 0) {
         continueWatchingGrid.innerHTML = '';
-        continueWatchingSection.style.display = 'none';
+        continueWatchingSection.style.setProperty('display', 'none', 'important');
         updateContinueWatchingControls(0);
         return;
     }
 
     continueWatchingGrid.innerHTML = '';
-    continueWatchingSection.style.display = 'block';
+    // Visibility is set after cards are rendered below.
 
     const maxInitialCards = 6;
     const initialItems = continueSelectionMode || continueWatchingExpanded
@@ -1272,6 +1307,23 @@ function renderContinueWatching(items) {
         };
         continueWatchingGrid.appendChild(lessButton);
     }
+
+    if (!continueWatchingGrid.querySelector('.continue-card')) {
+        continueWatchingSection.style.setProperty('display', 'none', 'important');
+    } else {
+        continueWatchingSection.style.setProperty('display', 'block', 'important');
+    }
+}
+
+function enforceContinueWatchingVisibility() {
+    if (!continueWatchingSection || !continueWatchingGrid) return;
+    const hasCards = Boolean(continueWatchingGrid.querySelector('.continue-card'));
+    continueWatchingSection.style.setProperty('display', hasCards ? 'block' : 'none', 'important');
+}
+
+if (continueWatchingGrid && continueWatchingSection) {
+    new MutationObserver(enforceContinueWatchingVisibility).observe(continueWatchingGrid, { childList: true, subtree: true });
+    enforceContinueWatchingVisibility();
 }
 
 function isBadContinuePoster(url) {
@@ -1402,10 +1454,12 @@ function createContinueWatchingCard(item) {
         const rawLabel = String(label || token || '').trim();
         if (!rawLabel) return 'SUB';
 
-        const low = rawLabel.toLowerCase();
+        // Some providers save a generic display label (for example
+        // "Subbed") while the actual language is stored in `audio`.
+        const low = `${String(token || '')} ${String(label || '')}`.toLowerCase();
 
         // Known keyword mappings
-        if (low.includes('hindi')) return 'HINDI';
+        if (low.includes('hindi') || /\bhin\b/.test(low)) return 'HI';
         if (low.includes('japan') || low === 'jpn' || low === 'jp') return 'JPN';
         if (low.includes('english') || low === 'eng' || low === 'en') return 'ENG';
         if (low.includes('tamil') || low === 'tam') return 'TAMIL';
@@ -6045,6 +6099,8 @@ function displayHero(item) {
     const type = getType(item);
     const id = getCanonicalTmdbId(item, item.id);
     const provider = getDefaultPlaybackProvider(type, getItemProvider(item), isModalAnimeLike(item));
+    const heroQualityKeys = qualityKeys(item, type);
+    const heroQuality = item.quality || heroQualityKeys.map(key => play4uQuality[key]).find(Boolean) || '';
 
     // Match the production hero: switch the background directly with no
     // preload, crossfade, or extra layer delaying the new artwork.
@@ -6065,6 +6121,7 @@ function displayHero(item) {
                     <span class="meta-pill type-meta-pill ${type === 'tv' ? 'tv-meta-pill' : 'movie-meta-pill'}">
                         <i class="fa-solid fa-${type === 'tv' ? 'tv' : 'film'}"></i> ${type === 'tv' ? 'TV' : 'Movie'}
                     </span>
+                    ${heroQualityKeys.length ? `<span class="meta-pill quality-meta-pill ${heroQuality ? (heroQuality === 'CAM' ? 'quality-cam' : 'quality-hd') : 'quality-pending'}" data-quality-keys="${heroQualityKeys.join(' ')}">${heroQuality || '...'}</span>` : ''}
                 </div>
                 <p class="hero-description">${item.description || item.overview || ''}</p>
                 <div class="hero-btns">
@@ -6090,6 +6147,7 @@ function displayHero(item) {
         heroInfoBtn.addEventListener('mouseenter', () => prefetchDetails(id, type), { once: true });
         heroInfoBtn.addEventListener('touchstart', () => prefetchDetails(id, type), { once: true, passive: true });
     }
+    enrichHdhubQualities([item]).catch(() => {});
     syncHeroControls();
     startHeroProgress();
 }
@@ -6397,6 +6455,9 @@ if (watchedItem) {
     if (container.closest && container.closest('#content-rows') && container.id !== 'genre-results-grid') {
         applyGenreFilter().catch(() => { });
     }
+    // Apply archive quality badges to every rail, including Top Rated and
+    // Trending, not just the latest/search views.
+    enrichHdhubQualities(items).catch(() => {});
 }
 
 // ------------------ DISPLAY ------------------------------------------------
@@ -6545,12 +6606,14 @@ async function fetchPlay4uLatest(page = 1, append = false, signal = null, retry 
     if (!latestGrid || !latestSection) return false;
     try {
         const base = BASE_URL.replace('/meta/tmdb', '/movies/play4u');
+        const categoryPath = latestCategory === 'latest' ? '/latest' : `/category?${latestCategory}`;
         const cacheBust = retry > 0 ? `&retry=${retry}` : '';
         // The public fallback host does not expose the Play4u movie feed
         // consistently (it can return its runtime source instead of JSON).
         // Keep this catalog request on the configured StreamVerse API and
         // allow the production route a little longer to wake up.
-        const data = await fetchJson(`${base}/latest?page=${page}${cacheBust}`, Math.max(API_TIMEOUT_MS, 15000), signal);
+        const separator = categoryPath.includes('?') ? '&' : '?';
+        const data = await fetchJson(`${base}${categoryPath}${separator}page=${page}${cacheBust}`, Math.max(API_TIMEOUT_MS, 15000), signal);
         const items = Array.isArray(data?.results)
             ? data.results
             : (Array.isArray(data?.data?.results) ? data.data.results : []);
@@ -6589,6 +6652,9 @@ async function fetchPlay4uLatest(page = 1, append = false, signal = null, retry 
             ? [...latestItems, ...newItems]
             : allItems;
         displayGrid(latestItems, latestGrid, null, { includeUnrated: true });
+        // Also enrich the latest rail; archive lookup covers older cards when
+        // they appear through search or pagination.
+        enrichHdhubQualities(latestItems).catch(() => {});
         if (latestMoreBtn) {
             latestMoreBtn.style.display = page < totalPages ? 'inline-flex' : 'none';
             latestMoreBtn.disabled = false;
@@ -6681,7 +6747,9 @@ setInterval(async () => {
     if (document.hidden || !latestSection || latestSection.style.display === 'none') return;
     try {
         const base = BASE_URL.replace('/meta/tmdb', '/movies/play4u');
-        const data = await fetchJsonWithFallback(`${base}/latest?page=1`);
+        const categoryPath = latestCategory === 'latest' ? '/latest' : `/category?${latestCategory}`;
+        const separator = categoryPath.includes('?') ? '&' : '?';
+        const data = await fetchJsonWithFallback(`${base}${categoryPath}${separator}page=1`);
         const freshItems = Array.isArray(data?.results) ? data.results : [];
         if (!freshItems.length) return;
         rememberPlay4uPage(freshItems);
@@ -6800,7 +6868,41 @@ function displaySearchResults(results, query) {
     }
     // For search we keep unrated/upcoming titles visible so users can discover complete TMDB matches.
     displayGrid(dedupedResults, searchPageGrid, null, { includeUnrated: true });
+    // Enrich badges asynchronously so archive lookup never blocks search rendering.
+    enrichHdhubQualities(dedupedResults).catch(() => {});
 }
+
+function setLatestCategoryMenuOpen(open) {
+    if (!latestCategoryControl || !latestCategoryTrigger || !latestCategoryMenu) return;
+    latestCategoryControl.classList.toggle('is-open', open);
+    latestCategoryTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    latestCategoryMenu.hidden = !open;
+}
+
+latestCategoryTrigger?.addEventListener('click', () => {
+    setLatestCategoryMenuOpen(latestCategoryMenu?.hidden !== false);
+});
+
+latestCategoryMenu?.addEventListener('click', async (event) => {
+    const option = event.target.closest('[data-category]');
+    if (!option) return;
+    latestCategory = option.dataset.category || 'latest';
+    if (latestCategoryLabel) latestCategoryLabel.textContent = option.textContent.trim();
+    latestCategoryMenu.querySelectorAll('[data-category]').forEach((item) => {
+        item.classList.toggle('is-selected', item === option);
+    });
+    setLatestCategoryMenuOpen(false);
+    latestPage = 1;
+    latestItems = [];
+    latestGrid.innerHTML = '<div class="latest-feed-status" role="status"><i class="fa-solid fa-spinner fa-spin"></i><span>Loading category…</span></div>';
+    await fetchPlay4uLatest(1, false);
+});
+
+document.addEventListener('click', (event) => {
+    if (latestCategoryControl && !latestCategoryControl.contains(event.target)) {
+        setLatestCategoryMenuOpen(false);
+    }
+});
 
 async function restorePlaybackReturnState() {
     let state = null;
@@ -7105,6 +7207,11 @@ async function watchNow(id, type, provider = '', animeLike = false) {
     const resolvedProvider = getDefaultPlaybackProvider(safeType, provider, animeLike);
     params.set('type', safeType);
     params.set('apiSource', String(apiSource || ''));
+    // Preserve the homepage industry so the player can choose the matching
+    // default audio track without changing explicit user selections.
+    if (latestCategory && latestCategory !== 'latest') {
+        params.set('category', String(latestCategory));
+    }
 
     const savePlaybackReturnState = () => {
         try {
@@ -7326,7 +7433,7 @@ document.addEventListener('click', (e) => {
     if (isMobileSearchViewport() && searchContainer && searchContainer.classList.contains('mobile-search-expanded')) {
         if (!searchContainer.contains(e.target)) {
             const hasQuery = String(searchInput?.value || '').trim().length > 0;
-            if (!hasQuery) setMobileSearchExpanded(false);
+            if (!hasQuery) setSearchExpanded(false);
         }
     }
 });
@@ -7340,7 +7447,7 @@ document.addEventListener('keydown', (e) => {
 
     if (e.key === 'Escape' && isMobileSearchViewport() && searchContainer && searchContainer.classList.contains('mobile-search-expanded')) {
         const hasQuery = String(searchInput?.value || '').trim().length > 0;
-        if (!hasQuery) setMobileSearchExpanded(false);
+        if (!hasQuery) setSearchExpanded(false);
     }
 });
 // ------------------ FILTER & NAVIGATION -----------------------------------

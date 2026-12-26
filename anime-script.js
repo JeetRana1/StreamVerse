@@ -552,11 +552,12 @@ function startAnimeActiveUsersCounter() {
                     badge.classList.add(count > previous ? 'users-count-up' : 'users-count-down');
                 }
                 value.textContent = String(count);
+                badge.setAttribute('aria-label', `${count} ${count === 1 ? 'user' : 'users'} online`);
             }
         } catch (_) { }
     };
     beat();
-    setInterval(beat, 15000);
+        setInterval(beat, 2000);
     window.addEventListener('pagehide', () => {
         try {
             navigator.sendBeacon(endpoint.replace('/heartbeat', '/leave'),
@@ -850,7 +851,7 @@ function loadContinueWatching() {
 
     const raw = localStorage.getItem('sv_continue_watching');
     if (!raw) {
-        continueWatchingSection.style.display = 'none';
+        continueWatchingSection.style.setProperty('display', 'none', 'important');
         updateContinueWatchingControls(0);
         return;
     }
@@ -872,7 +873,7 @@ function loadContinueWatching() {
         continueRenderSignature = signature;
 
         if (validItems.length === 0) {
-            continueWatchingSection.style.display = 'none';
+            continueWatchingSection.style.setProperty('display', 'none', 'important');
             continueWatchingGrid.innerHTML = '';
             updateContinueWatchingControls(0);
             return;
@@ -997,14 +998,14 @@ function toggleContinueSelection(item) {
 function renderContinueWatching(items) {
     if (!Array.isArray(items) || items.length === 0) {
         continueWatchingGrid.innerHTML = '';
-        continueWatchingSection.style.display = 'none';
+        continueWatchingSection.style.setProperty('display', 'none', 'important');
         continueWatchingSection.dataset.hasContent = 'false';
         updateContinueWatchingControls(0);
         return;
     }
 
     continueWatchingGrid.innerHTML = '';
-    continueWatchingSection.style.display = 'block';
+    // Visibility is set after cards are rendered below.
     continueWatchingSection.dataset.hasContent = 'true';
 
     const maxInitialCards = 6;
@@ -1152,10 +1153,10 @@ function createContinueWatchingCard(item) {
         const rawLabel = String(label || token || '').trim();
         if (!rawLabel) return 'SUB';
 
-        const low = rawLabel.toLowerCase();
+        const low = `${String(token || '')} ${String(label || '')}`.toLowerCase();
 
         // Known keyword mappings
-        if (low.includes('hindi')) return 'HINDI';
+        if (low.includes('hindi') || /\bhin\b/.test(low)) return 'HI';
         if (low.includes('japan') || low === 'jpn' || low === 'jp') return 'JPN';
         if (low.includes('english') || low === 'eng' || low === 'en') return 'ENG';
         if (low.includes('tamil') || low === 'tam') return 'TAMIL';
