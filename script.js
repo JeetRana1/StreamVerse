@@ -811,6 +811,12 @@ function getTitle(item) {
         }
     }
     if (!t) return 'Unknown';
+    // Play4u latest-feed titles sometimes include playback metadata. Keep
+    // provider/episode labels out of cards and detail headings.
+    t = t
+        .replace(/\s*S\d{1,2}E\d{1,3}\s*:\s*[^—–-]+?\s*[—–-]\s*Play4u\s*$/i, '')
+        .replace(/\s*[—–-]\s*Play4u\s*$/i, '')
+        .trim();
     // Clean up Dramacool specific titles (remove episode info for the grid)
     if (item.provider === 'dramacool') {
         t = t.replace(/\s*\(.*?\)\s*/g, ' ').replace(/Episode\s+\d+.*/i, '').trim();
@@ -7612,6 +7618,12 @@ async function openDetails(id, type, provider = '', seedItem = null, focusSimila
         } catch (err) {
             // If network fails, gracefully fall back to cached/stale payload.
             movie = cached || readStaleDetailCache(canonicalId, type, provider);
+            // Latest-feed cards already contain usable poster/title metadata.
+            // Render that seed instead of showing an empty details panel when
+            // TMDB/Play4u metadata is temporarily unavailable.
+            if (!movie && seedItem && typeof seedItem === 'object') {
+                movie = normalizeDetailPayload({ ...seedItem }, canonicalId);
+            }
             if (!movie) throw err;
         }
 
@@ -7621,9 +7633,12 @@ async function openDetails(id, type, provider = '', seedItem = null, focusSimila
         // if the info hydration is partial or returns "Unknown" due to TMDB proxy lag
         if (initial) {
             if (!movie.title || movie.title === 'Unknown') movie.title = initial.title || initial.name || movie.title;
+            if (movie.title) movie.title = getTitle(movie);
             if (!movie.image) movie.image = initial.image || initial.poster_path;
             if (!movie.cover) movie.cover = initial.cover || initial.backdrop_path;
-            if (!movie.releaseDate) movie.releaseDate = initial.releaseDate || initial.release_date || initial.first_air_date;
+            if (!movie.releaseDate || /^n\/?a$/i.test(String(movie.releaseDate).trim())) {
+                movie.releaseDate = initial.releaseDate || initial.release_date || initial.first_air_date;
+            }
             if (!movie.provider && initial.provider) movie.provider = initial.provider;
         }
 
@@ -7633,17 +7648,55 @@ async function openDetails(id, type, provider = '', seedItem = null, focusSimila
         // --- BACKGROUND ENRICHMENT ---
         // Improve images/info in the background if they look bad.
         const isBad = (s) => !s || s.includes('placehold.co') || s.includes('No Image') || s.includes('No+Image') || s.includes('originalnull');
-        if (isBad(getPoster(movie)) || (provider === 'dramacool' && movie.description?.includes('Dramacool lovers'))) {
+        if (isBad(getPoster(movie)) || !String(movie.description || movie.overview || '').trim() ||
+            !(movie.runtime || movie.duration || movie.runTime || movie.totalEpisodes || movie.episodes?.length) ||
+            (provider === 'dramacool' && movie.description?.includes('Dramacool lovers'))) {
             const cleanTitle = getTitle(movie);
             fetchJsonWithFallback(`/${encodeURIComponent(cleanTitle)}`, 4000).then(tmdbResults => {
                 if (tmdbResults?.results?.length && requestId === activeModalRequestId) {
-                    const tmdb = tmdbResults.results[0];
+                    const match = tmdbResults.results[0];
+                    // Search results intentionally stay lightweight. Fetch the
+                    // canonical TMDB detail record so runtime, overview,
+                    // genres and release metadata are available.
+                    return fetchJsonWithFallback(
+                        `/info/${encodeURIComponent(String(match.id))}?type=${encodeURIComponent(type === 'tv' ? 'tv' : 'movie')}`,
+                        8000,
+                    ).then((full) => ({ tmdb: full || match, match }));
+                }
+                return null;
+            }).then((enriched) => {
+                if (enriched && requestId === activeModalRequestId) {
+                    const tmdb = enriched.tmdb;
                     let changed = false;
                     if (isBad(movie.image)) { movie.image = tmdb.image || tmdb.poster_path; changed = true; }
                     if (isBad(movie.cover)) { movie.cover = tmdb.cover || tmdb.backdrop_path; changed = true; }
                     if (!movie.rating || movie.rating == 0) { movie.rating = tmdb.rating || tmdb.vote_average; changed = true; }
                     if (!movie.description || movie.description.includes('Dramacool lovers')) {
                         movie.description = tmdb.description || tmdb.overview;
+                        changed = true;
+                    }
+                    if (!movie.overview && tmdb.overview) {
+                        movie.overview = tmdb.overview;
+                        changed = true;
+                    }
+                    if (!movie.runtime && !movie.duration && tmdb.runtime) {
+                        movie.runtime = tmdb.runtime;
+                        movie.duration = tmdb.runtime;
+                        changed = true;
+                    }
+                    if (!movie.totalEpisodes && tmdb.number_of_episodes) {
+                        movie.totalEpisodes = tmdb.number_of_episodes;
+                        changed = true;
+                    }
+                    if ((!movie.genres || !movie.genres.length) && tmdb.genres) {
+                        movie.genres = tmdb.genres;
+                        changed = true;
+                    }
+                    const existingRelease = String(movie.releaseDate || movie.release_date || movie.first_air_date || '').trim();
+                    const tmdbRelease = tmdb.releaseDate || tmdb.release_date || tmdb.first_air_date;
+                    if ((!existingRelease || /^n\/?a$/i.test(existingRelease)) && tmdbRelease) {
+                        movie.releaseDate = tmdbRelease;
+                        movie.release_date = tmdbRelease;
                         changed = true;
                     }
                     if (changed) renderDetailsModal(movie, canonicalId, type, provider);
