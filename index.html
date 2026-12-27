@@ -15,7 +15,7 @@
     <meta name="twitter:title" content="StreamVerse | Unlimited Movies & TV Shows">
     <meta name="twitter:description" content="Watch your favorite movies and TV shows for free in high quality with multi-audio support.">
     <meta name="twitter:image" content="https://stream-verse-sable.vercel.app/logo.png">
-    <link rel="stylesheet" href="style.css?v=2.23">
+    <link rel="stylesheet" href="style.css?v=2.24">
     <link rel="stylesheet" href="episode-rating.css?v=6">
     <link rel="prefetch" href="/login.html" as="document">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -116,23 +116,20 @@
         </nav>
     </header>
 
-    <div class="updates-modal" id="updates-modal" aria-hidden="true">
+    <div class="updates-modal" id="updates-modal" aria-hidden="true" hidden inert>
         <div class="updates-modal-card" role="dialog" aria-modal="true" aria-labelledby="updates-title">
             <div class="updates-ticket-top"><span>STREAM<span class="updates-brand-accent">VERSE</span> / RELEASES</span></div>
             <button type="button" class="updates-modal-close" id="updates-modal-close" aria-label="Close updates"><i class="fa-solid fa-xmark"></i></button>
             <span class="updates-kicker"><i class="fa-solid fa-sparkles"></i> STREAMVERSE / RELEASES</span>
             <h2 id="updates-title">StreamVerse Patch Notes</h2>
-            <div class="updates-meta"><span class="updates-version">v1.13.0</span><time datetime="2026-12-27">December 27, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
+            <div class="updates-meta"><span class="updates-version">v1.13.1</span><time datetime="2026-12-27">December 27, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
             <div class="updates-status"><span></span> SYSTEM UPDATE <strong>READY</strong></div>
             <ul>
-                <li><i class="fa-solid fa-lock"></i><span>Patch notes now keep the background page locked while the release modal is open.</span></li>
-                <li><i class="fa-solid fa-database"></i><span>Latest-card details now hydrate from full TMDB records, including descriptions, runtime, genres, release dates, and episode counts.</span></li>
-                <li><i class="fa-solid fa-film"></i><span>Improved HEVC/H.265 playback by upgrading the HLS engine and supporting newer browser-compatible streams.</span></li>
-                <li><i class="fa-solid fa-forward"></i><span>Fixed long-session seeking and Continue Watching recovery so playback no longer jumps back to an outdated position.</span></li>
-                <li><i class="fa-solid fa-language"></i><span>Category-aware audio now persists through Latest Releases and Continue Watching: Hollywood uses English, while Bollywood, South, and Korean use Hindi.</span></li>
-                <li><i class="fa-solid fa-house"></i><span>Returning Home from the player now opens directly at the Continue Watching section.</span></li>
+                <li><i class="fa-solid fa-arrow-pointer"></i><span>Fixed an invisible patch-notes overlay blocking clicks on cards in the middle of the homepage.</span></li>
+                <li><i class="fa-solid fa-window-maximize"></i><span>Closing patch notes now removes the overlay completely, so its showcase image cannot intercept clicks or dragging.</span></li>
             </ul>
             <div class="updates-history" id="updates-history" hidden>
+                <article><strong>v1.13.0</strong><time>December 27, 2026</time><p>Background scroll locking for patch notes, richer TMDB details, improved HEVC playback, seek recovery, category-aware audio defaults, and returning home to Continue Watching.</p></article>
                 <article><strong>v1.11.0</strong><time>December 26, 2026</time><p>Faster live-user presence, category-based audio defaults, subtitle fixes, improved episode switching, Continue Watching, audio persistence, seeking recovery, anime history controls, and modal navigation.</p></article>
                 <article><strong>v1.10.0</strong><time>December 21, 2026</time><p>Added the live online-user counter, improved playback controls, and refined homepage release cards.</p></article>
                 <article><strong>v1.8.2</strong><time>December 7, 2026</time><p>Playback stability, progress memory, mobile episode controls, improved artwork, and faster title loading.</p></article>
@@ -327,7 +324,7 @@
     <script src="/config.js"></script>
     <script src="preferences.js"></script>
     <script src="play4u-quality.js"></script>
-    <script src="script.js?v=4.15"></script>
+    <script src="script.js?v=4.18"></script>
     
 </body>
 

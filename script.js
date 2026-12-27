@@ -449,10 +449,18 @@ const header = document.getElementById('main-header');
 const updatesHeaderBtn = document.getElementById('updates-header-btn');
 const updatesModal = document.getElementById('updates-modal');
 const updatesModalClose = document.getElementById('updates-modal-close');
+// Keep the node and its listeners, but never leave a closed overlay in the
+// document: descendants can override pointer-events on a transparent parent.
+updatesModal?.remove();
 // Keep this in sync with the version shown in the patch-notes modal so each
 // new release opens the update notice once for returning visitors.
-const UPDATES_VERSION = '1.13.0';
+const UPDATES_VERSION = '1.13.1';
 const openUpdates = () => {
+    if (!updatesModal) return;
+    document.body.appendChild(updatesModal);
+    updatesModal.hidden = false;
+    updatesModal.inert = false;
+    updatesModal.style.removeProperty('display');
     updatesModal?.classList.add('active');
     updatesModal?.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
@@ -460,13 +468,19 @@ const openUpdates = () => {
 const closeUpdates = () => {
     updatesModal?.classList.remove('active');
     updatesModal?.setAttribute('aria-hidden', 'true');
-    document.body.classList.remove('modal-open');
+    if (updatesModal) {
+        updatesModal.hidden = true;
+        updatesModal.inert = true;
+        updatesModal.style.setProperty('display', 'none', 'important');
+        updatesModal.remove();
+    }
+    if (!movieModal?.classList.contains('active')) document.body.classList.remove('modal-open');
     localStorage.setItem('streamverse:updates-seen', UPDATES_VERSION);
 };
 updatesHeaderBtn?.addEventListener('click', openUpdates);
 updatesModalClose?.addEventListener('click', closeUpdates);
-document.getElementById('updates-history-btn')?.addEventListener('click', (event) => {
-    const history = document.getElementById('updates-history');
+updatesModal?.querySelector('#updates-history-btn')?.addEventListener('click', (event) => {
+    const history = updatesModal.querySelector('#updates-history');
     if (!history) return;
     const open = history.hidden;
     history.hidden = !open;
@@ -6316,6 +6330,36 @@ function drainCardHydrationQueue() {
 }
 function displayGrid(items, container, forcedType = null, options = {}) {
     if (!container) return;
+    if (!container.__svCardClickBound) {
+        container.addEventListener('click', (event) => {
+            const card = event.target.closest?.('.movie-card');
+            if (!card || !container.contains(card)) return;
+            // Use delegation as a fallback for cards whose poster/badge layer
+            // captures the pointer before the per-card handler can run.
+            if (event.defaultPrevented) return;
+            try {
+                const item = JSON.parse(card.dataset.item || '{}');
+                const type = card.dataset.type || 'movie';
+                const provider = card.dataset.provider || '';
+                const modalMetadataId = item.tmdbId || item.tmdb_id || item.imdbId || item.imdb_id;
+                const id = item.isPlay4uLatest && modalMetadataId
+                    ? modalMetadataId
+                    : getCanonicalTmdbId(item, item.id);
+                // Latest Releases is not itself an industry feed. Preserve the
+                // category carried by each card so the player can choose Hindi or
+                // English correctly even when the card was opened from "Latest".
+                const detectedIndustry = String(
+                    item.industry || item.industryName || item.category || item.tag || item.country || ''
+                ).trim().toLowerCase();
+                if (container === latestGrid && detectedIndustry) {
+                    window.__svPendingIndustry = detectedIndustry;
+                    try { localStorage.setItem('sv_latest_category', `industry=${detectedIndustry}`); } catch (_) {}
+                }
+                openDetails(id, type, item.isPlay4uLatest && modalMetadataId ? '' : provider, item);
+            } catch (_) {}
+        });
+        container.__svCardClickBound = true;
+    }
     container.querySelectorAll('.movie-card').forEach(card => hydrationObserver?.unobserve(card));
     container.innerHTML = '';
     const includeUnrated = !!options.includeUnrated;
@@ -6472,16 +6516,6 @@ if (watchedItem) {
         const modalId = normalizedItem.isPlay4uLatest && hasModalMetadataId
             ? modalMetadataId
             : id;
-        card.onclick = () => {
-            // Latest Releases is not itself an industry feed. Preserve the
-            // category carried by each card so the player can choose Hindi or
-            // English correctly even when the card was opened from "Latest".
-            if (container === latestGrid && detectedIndustry) {
-                window.__svPendingIndustry = detectedIndustry;
-                try { localStorage.setItem('sv_latest_category', `industry=${detectedIndustry}`); } catch (_) {}
-            }
-            openDetails(modalId, type, modalProvider, normalizedItem);
-        };
         // Play4u cards already contain the release metadata needed to render
         // the card and open the player. Do not prefetch every card's /info
         // endpoint on hover/touch; that creates a burst of 429s and slows the
