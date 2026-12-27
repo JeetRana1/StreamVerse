@@ -122,22 +122,19 @@
             <button type="button" class="updates-modal-close" id="updates-modal-close" aria-label="Close updates"><i class="fa-solid fa-xmark"></i></button>
             <span class="updates-kicker"><i class="fa-solid fa-sparkles"></i> STREAMVERSE / RELEASES</span>
             <h2 id="updates-title">StreamVerse Patch Notes</h2>
-            <div class="updates-meta"><span class="updates-version">v1.11.0</span><time datetime="2026-12-26">December 26, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
+            <div class="updates-meta"><span class="updates-version">v1.13.0</span><time datetime="2026-12-27">December 27, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
             <div class="updates-status"><span></span> SYSTEM UPDATE <strong>READY</strong></div>
             <ul>
-                <li><i class="fa-solid fa-bolt"></i><span>Online-user presence now refreshes every two seconds and removes disconnected sessions much faster.</span></li>
-                <li><i class="fa-solid fa-globe"></i><span>Industry categories now choose smarter default audio: Hindi for Bollywood, South, and Korean titles; English for Hollywood.</span></li>
-                <li><i class="fa-solid fa-closed-captioning"></i><span>Fixed duplicate Play4u subtitle tracks and improved subtitle loading after HLS recovery.</span></li>
-                <li><i class="fa-solid fa-users"></i><span>Added a live online-user counter with instant leave detection and animated count changes.</span></li>
-                <li><i class="fa-solid fa-play"></i><span>Episode switching now stays on the exact selected episode without falling back to saved history.</span></li>
-                <li><i class="fa-solid fa-clock-rotate-left"></i><span>Continue Watching now reliably highlights the active episode when returning home.</span></li>
-                <li><i class="fa-solid fa-layer-group"></i><span>Player season names now match the homepage, with accurate unreleased and New badges.</span></li>
-                <li><i class="fa-solid fa-volume-high"></i><span>Improved Play4u audio loading, audio-track persistence, and default playback loudness.</span></li>
-                <li><i class="fa-solid fa-arrows-to-circle"></i><span>Improved long-playback seeking and HLS recovery to prevent unexpected jumps.</span></li>
-                <li><i class="fa-solid fa-trash-can"></i><span>Anime Continue Watching now supports clear, select, clear all, and cancel controls.</span></li>
-                <li><i class="fa-solid fa-window-maximize"></i><span>Modals now open at the top, or directly at the active TV episode when progress exists.</span></li>
+                <li><i class="fa-solid fa-lock"></i><span>Patch notes now keep the background page locked while the release modal is open.</span></li>
+                <li><i class="fa-solid fa-database"></i><span>Latest-card details now hydrate from full TMDB records, including descriptions, runtime, genres, release dates, and episode counts.</span></li>
+                <li><i class="fa-solid fa-film"></i><span>Improved HEVC/H.265 playback by upgrading the HLS engine and supporting newer browser-compatible streams.</span></li>
+                <li><i class="fa-solid fa-forward"></i><span>Fixed long-session seeking and Continue Watching recovery so playback no longer jumps back to an outdated position.</span></li>
+                <li><i class="fa-solid fa-language"></i><span>Category-aware audio now persists through Latest Releases and Continue Watching: Hollywood uses English, while Bollywood, South, and Korean use Hindi.</span></li>
+                <li><i class="fa-solid fa-house"></i><span>Returning Home from the player now opens directly at the Continue Watching section.</span></li>
             </ul>
             <div class="updates-history" id="updates-history" hidden>
+                <article><strong>v1.11.0</strong><time>December 26, 2026</time><p>Faster live-user presence, category-based audio defaults, subtitle fixes, improved episode switching, Continue Watching, audio persistence, seeking recovery, anime history controls, and modal navigation.</p></article>
+                <article><strong>v1.10.0</strong><time>December 21, 2026</time><p>Added the live online-user counter, improved playback controls, and refined homepage release cards.</p></article>
                 <article><strong>v1.8.2</strong><time>December 7, 2026</time><p>Playback stability, progress memory, mobile episode controls, improved artwork, and faster title loading.</p></article>
                 <article><strong>v1.8.1</strong><time>November 28, 2026</time><p>Improved source switching, episode navigation, subtitle handling, and modal performance.</p></article>
             </div>
@@ -330,7 +327,7 @@
     <script src="/config.js"></script>
     <script src="preferences.js"></script>
     <script src="play4u-quality.js"></script>
-    <script src="script.js?v=4.14"></script>
+    <script src="script.js?v=4.15"></script>
     
 </body>
 

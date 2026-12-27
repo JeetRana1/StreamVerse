@@ -4857,7 +4857,8 @@
     </button>
     <span id="locked-cursor-hint" aria-hidden="true"></span>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.8/hls.min.js"></script>
+    <!-- Full build: HEVC in MPEG-TS and alternate audio require HLS.js 1.6+. -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.13/dist/hls.min.js"></script>
     <script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.9.2/shaka-player.compiled.min.js"></script>
     <script src="https://cdn.plyr.io/3.7.8/plyr.js"></script>
@@ -5422,14 +5423,12 @@ function getProxiedUrl(url, referer = '') {
         const URL_DISABLE_RESUME = String(params.get('resume') || '').trim() === '0';
         const URL_AUDIO = String(params.get('audio') || '').trim().toLowerCase();
         let URL_CATEGORY = String(params.get('category') || '').trim().toLowerCase();
+        if (!URL_CATEGORY) {
+            try { URL_CATEGORY = String(localStorage.getItem('sv_latest_category') || '').trim().toLowerCase(); } catch (_) {}
+        }
         // Production navigation can open the player from a cached card or a
         // direct click before the category query parameter is attached. Keep
         // the selected homepage industry as a same-browser fallback.
-        if (!URL_CATEGORY) {
-            try {
-                URL_CATEGORY = String(localStorage.getItem('sv_latest_category') || '').trim().toLowerCase();
-            } catch (_) {}
-        }
         const CATEGORY_AUDIO_DEFAULT =
             /(?:^|=)(?:bollywood|south|korean)(?:$|&)/i.test(URL_CATEGORY) ||
             /(?:^|=)south(?:$|&)/i.test(URL_CATEGORY)
@@ -5923,8 +5922,10 @@ function getProxiedUrl(url, referer = '') {
          // Continue-watching links may carry the previously selected track.
          // Restore that track for an existing title, but do not let a stale
          // URL preference affect a title with no resume entry.
-          let preferredAudioToken = (CONTINUE_ENTRY && URL_AUDIO ? URL_AUDIO : '') ||
-              CATEGORY_AUDIO_DEFAULT ||
+          let preferredAudioToken = CATEGORY_AUDIO_DEFAULT ||
+              (URL_CATEGORY && /(?:^|=)(?:bollywood|south|korean)(?:$|&)/i.test(URL_CATEGORY) ? 'hindi' : '') ||
+              (URL_CATEGORY && /(?:^|=)hollywood(?:$|&)/i.test(URL_CATEGORY) ? 'english' : '') ||
+              (CONTINUE_ENTRY && URL_AUDIO ? URL_AUDIO : '') ||
               savedAudioPreference ||
               'english';
         function isVegamoviesPlaybackProvider() {
@@ -6906,8 +6907,8 @@ function getProxiedUrl(url, referer = '') {
              const isAniKoto = String(provider || '').toLowerCase().includes('anikoto');
              const isVega = String(provider || '').toLowerCase().includes('vegamovies');
              const isHdstream = String(provider || '').toLowerCase().includes('hdstream');
-             const isPlay4u = String(provider || '').toLowerCase() === 'play4u';
-             const isArchive = String(provider || '').toLowerCase() === 'archive.org';
+            const isPlay4u = String(provider || '').toLowerCase() === 'play4u';
+            const isArchive = String(provider || '').toLowerCase() === 'archive.org';
             const hdstreamStartPosition = isHdstream && Number(startTime || 0) > 0
                 ? Math.ceil((Number(startTime) - 0.01) / 10) * 10 + 0.2
                 : startTime;
@@ -6959,7 +6960,7 @@ function getProxiedUrl(url, referer = '') {
                 // stops hls.js from probing/downloading the highest-res variant
                 // when a smaller player window fits, cutting segment requests.
                  // Play4u signed CDN can be bursty; avoid selecting a large rendition too early.
-                  capLevelToPlayerSize: !isThumbnail,
+                capLevelToPlayerSize: !isThumbnail,
                 capLevelOnFPSDrop: !isThumbnail && !isVega,
                 // Keep audio/video timelines aligned when a CDN briefly delays a
                 // video fragment instead of letting audio run ahead of the frame.
@@ -7762,6 +7763,8 @@ function getProxiedUrl(url, referer = '') {
             hls.on(Hls.Events.MANIFEST_PARSED, () => {
                 if (hls !== hlsInst) return;
                 console.log('MANIFEST_PARSED - audio tracks:', hls.audioTracks?.length || 0);
+                // Let HLS.js validate each rendition's actual codec/profile.
+                // A fixed HEVC probe can reject valid alternate renditions.
                 setPlaybackStatus('Stream found', 'Manifest loaded, preparing video');
                 if (manifestStartupRecoveryTimer) clearTimeout(manifestStartupRecoveryTimer);
                 const startupHls = hls;
@@ -8744,7 +8747,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                         if (isFragParsing) hlsSessionIsFragile = true;
                         const recentlySeeked = (Date.now() - lastUserSeekAt) < 6000;
                         const preferredRecoveryTarget = pendingJumpTarget?.time ?? Number(video?.currentTime || 0);
-                        const durableRecoveryTarget = Math.max(0, Number(lastRequestedPlaybackTarget ?? preferredRecoveryTarget ?? 0));
+                        const durableRecoveryTarget = Math.max(0, Number(pendingJumpTarget?.time ??
+                            (recentlySeeked ? lastRequestedPlaybackTarget : preferredRecoveryTarget) ?? 0));
 
                         if (isFlixHqStream && (isFragParsing || detailText.includes('decode') || detailText.includes('audio'))) {
                             if (typeof onErrorFallback === 'function') {
@@ -8975,7 +8979,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             if (!video) return;
             const savedTime = video.currentTime;
             const targetTime = Math.max(0, Number(
-                explicitTargetTime ?? pendingJumpTarget?.time ?? lastRequestedPlaybackTarget ?? savedTime ?? 0
+                explicitTargetTime ?? pendingJumpTarget?.time ?? savedTime ?? 0
             ));
             const wasPlaying = !video.paused;
             let escalatedToHardReload = false;
@@ -10115,6 +10119,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
 
 
         function goBackToHome() {
+            try { sessionStorage.setItem('sv_return_to_continue', '1'); } catch (_) {}
             try {
                 const referrer = new URL(document.referrer || '', window.location.href);
                 if (referrer.origin === window.location.origin &&
@@ -27557,7 +27562,7 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                 const globalStartTime = Number(startT || 0);
 
                 if (Number.isFinite(pendingTime) && pendingTime > 0.25) return Math.max(0, pendingTime);
-                if (Number.isFinite(requestedTime) && requestedTime > 0.25) return Math.max(0, requestedTime);
+                if ((Date.now() - lastUserSeekAt) < 6000 && Number.isFinite(requestedTime) && requestedTime >= 0) return requestedTime;
                 if (Number.isFinite(videoTime) && videoTime > 0.25) return Math.max(0, videoTime);
                 if (Number.isFinite(startTimeNum) && startTimeNum > 0.25) return Math.max(0, startTimeNum);
                 if (Number.isFinite(globalStartTime) && globalStartTime > 0.25) return Math.max(0, globalStartTime);

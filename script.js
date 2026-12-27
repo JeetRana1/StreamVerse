@@ -451,9 +451,18 @@ const updatesModal = document.getElementById('updates-modal');
 const updatesModalClose = document.getElementById('updates-modal-close');
 // Keep this in sync with the version shown in the patch-notes modal so each
 // new release opens the update notice once for returning visitors.
-const UPDATES_VERSION = '1.11.0';
-const openUpdates = () => { updatesModal?.classList.add('active'); updatesModal?.setAttribute('aria-hidden', 'false'); };
-const closeUpdates = () => { updatesModal?.classList.remove('active'); updatesModal?.setAttribute('aria-hidden', 'true'); localStorage.setItem('streamverse:updates-seen', UPDATES_VERSION); };
+const UPDATES_VERSION = '1.13.0';
+const openUpdates = () => {
+    updatesModal?.classList.add('active');
+    updatesModal?.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+};
+const closeUpdates = () => {
+    updatesModal?.classList.remove('active');
+    updatesModal?.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+    localStorage.setItem('streamverse:updates-seen', UPDATES_VERSION);
+};
 updatesHeaderBtn?.addEventListener('click', openUpdates);
 updatesModalClose?.addEventListener('click', closeUpdates);
 document.getElementById('updates-history-btn')?.addEventListener('click', (event) => {
@@ -1115,6 +1124,14 @@ async function loadContinueWatching() {
 
         renderContinueWatching(validItems);
         updateContinueWatchingControls(validItems.length);
+        try {
+            if (sessionStorage.getItem('sv_return_to_continue') === '1') {
+                sessionStorage.removeItem('sv_return_to_continue');
+                requestAnimationFrame(() => {
+                    continueWatchingSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            }
+        } catch (_) {}
     } catch (e) {
         console.error('Error loading continue watching:', e);
         continueWatchingSection.style.display = 'none';
@@ -7241,10 +7258,12 @@ async function watchNow(id, type, provider = '', animeLike = false) {
     params.set('apiSource', String(apiSource || ''));
     // Preserve the homepage industry so the player can choose the matching
     // default audio track without changing explicit user selections.
-    const cardIndustry = String(window.__svPendingIndustry || '').trim().toLowerCase();
-    const playbackCategory = latestCategory && latestCategory !== 'latest'
-        ? String(latestCategory)
-        : (cardIndustry ? `industry=${cardIndustry}` : '');
+    const titleItem = latestItems.find(item =>
+        String(getCanonicalTmdbId(item, item.id)) === String(canonicalId) &&
+        getType(item) === safeType);
+    const cardIndustry = String(titleItem?.industry || '').trim().toLowerCase();
+    const playbackCategory = /^(hollywood|bollywood|south|korean)$/.test(cardIndustry)
+        ? `industry=${cardIndustry}` : '';
     if (playbackCategory) {
         params.set('category', playbackCategory);
         const categoryValue = playbackCategory.toLowerCase();
@@ -7313,7 +7332,12 @@ async function watchNow(id, type, provider = '', animeLike = false) {
             }
             if (continueEntry.audio) params.set('audio', String(continueEntry.audio));
             savePlaybackReturnState();
-            window.location.href = window.StreamVerseStorage.replayUrl(continueEntry, getCurrentApiSource());
+            const replay = new URL(window.StreamVerseStorage.replayUrl(continueEntry, getCurrentApiSource()), location.origin);
+            if (playbackCategory) {
+                replay.searchParams.set('category', playbackCategory);
+                replay.searchParams.set('audio', cardIndustry === 'hollywood' ? 'english' : 'hindi');
+            }
+            window.location.href = replay.href;
             return;
         }
 
