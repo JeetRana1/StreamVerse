@@ -2298,7 +2298,15 @@
              rendering (::cue) so there is no double display.
         Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬ */
 
-         /* Native/WebVTT captions are used for the active track. */
+         /* Plyr hides WebKit's caption container for its HTML overlay.
+            Native fullscreen cannot display that overlay, so restore WebKit
+            rendering while Safari owns the video presentation. */
+         .plyr--full-ui video[data-native-subtitles="true"]::-webkit-media-text-track-container {
+             display: block !important;
+         }
+         .plyr--full-ui video:-webkit-full-screen::-webkit-media-text-track-container {
+             display: block !important;
+         }
 
         /* Standard cue styling if needed, otherwise rely on TextTrack.mode = 'hidden' */
 
@@ -5838,10 +5846,39 @@ function getProxiedUrl(url, referer = '') {
         let muteStatusToastTimer = null;
 
         let _iosNativePlayerActive = false; // Tracks whether iOS native player is currently in fullscreen
+        const nativeSubtitleCueOriginals = new WeakMap();
+        function syncNativeSubtitleCues(nativeMode = _iosNativePlayerActive) {
+            if (!video) return;
+            for (const track of Array.from(video.textTracks || [])) {
+                if (!['subtitles', 'captions'].includes(track.kind)) continue;
+                for (const cue of Array.from(track.cues || [])) {
+                    let original = nativeSubtitleCueOriginals.get(cue);
+                    if (!original) {
+                        if (!nativeMode) continue;
+                        original = { start: cue.startTime, end: cue.endTime,
+                            line: cue.line, snapToLines: cue.snapToLines };
+                        nativeSubtitleCueOriginals.set(cue, original);
+                    }
+                    const delay = nativeMode ? Number(subtitleSettings.delay) || 0 : 0;
+                    const start = original.start + delay;
+                    const end = original.end + delay;
+                    if (cue.startTime !== start) cue.startTime = start;
+                    if (cue.endTime !== end) cue.endTime = end;
+                    if ('line' in cue) {
+                        const line = nativeMode ? 100 - subtitleSettings.position : original.line;
+                        const snap = nativeMode ? false : original.snapToLines;
+                        if (cue.snapToLines !== snap) cue.snapToLines = snap;
+                        if (cue.line !== line) cue.line = line;
+                    }
+                }
+            }
+        }
         // Native fullscreen renders the video alone, not our HTML caption overlay.
         function beginNativeSubtitleRendering(event) {
             if (event.target !== video) return;
             _iosNativePlayerActive = true;
+            video.setAttribute('data-native-subtitles', 'true');
+            syncNativeSubtitleCues(true);
             Array.from(video.textTracks || []).forEach((track, index) => {
                 if (!['subtitles', 'captions'].includes(track.kind)) return;
                 track.mode = index === activeSubtitleTrackIndex ? 'showing' : 'disabled';
@@ -5854,6 +5891,8 @@ function getProxiedUrl(url, referer = '') {
             activeSubtitleTrackIndex = tracks.findIndex(track =>
                 ['subtitles', 'captions'].includes(track.kind) && track.mode === 'showing');
             _iosNativePlayerActive = false;
+            syncNativeSubtitleCues(false);
+            video.removeAttribute('data-native-subtitles');
             selectSubtitleTrack(activeSubtitleTrackIndex);
         }
         let currentIdx = 0;
@@ -12523,6 +12562,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 // track.crossOrigin is not a valid property; handled by video element
                 track.addEventListener('load', () => {
                     console.log('[sub] track loaded:', track.label);
+                    syncNativeSubtitleCues();
                     // cuechange is more reliable than video timeupdate while
                     // hls.js is recovering from a buffer append error.
                     track.addEventListener('cuechange', () => {
@@ -12613,13 +12653,14 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             if (!videoEl || String(currentStreamProvider || '').toLowerCase() !== 'play4u') return;
             if (!externalSubtitleTracks.some((track) => String(track?.provider || '').toLowerCase() === 'play4u')) return;
 
-            [350, 1200, 3000].forEach((delay) => {
+            // HLS.js clears native TextTrack cues during manifest replacement.
+            // Reapply at fixed checkpoints even if a stale track element still
+            // exists; otherwise captions can disappear until the next provider
+            // response happens to rebuild the menu.
+            [250, 900, 2200, 4500].forEach((delay) => {
                 setTimeout(() => {
                     if (String(currentStreamProvider || '').toLowerCase() !== 'play4u') return;
-                    const attached = videoEl.querySelectorAll('track[data-ext-sub="1"]').length;
-                    if (!attached || !Array.from(videoEl.textTracks || []).some((track) => track.readyState === 2)) {
-                        applyExternalSubtitlesToVideo(videoEl).catch(console.warn);
-                    }
+                    applyExternalSubtitlesToVideo(videoEl).catch(console.warn);
                 }, delay);
             });
         }
@@ -12847,10 +12888,11 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 overlay.style.display = 'none';
                 return;
             }
-            // Advance Play4u captions slightly; the Delay control remains an
-            // additional user adjustment for releases with different timing.
-            const play4uAdvance = String(currentStreamProvider || '').toLowerCase() === 'play4u' ? 1.5 : 0;
-            const effectiveDelay = subtitleSettings.delay - play4uAdvance;
+            // Do not apply a provider-specific offset here. Play4u tracks can
+            // be slightly different per episode, and the hard-coded offset
+            // caused active cues to fall outside the custom overlay window.
+            // The user-controlled subtitle delay is the single adjustment.
+            const effectiveDelay = subtitleSettings.delay;
             const effectiveTime = Math.max(0, Number(video?.currentTime || 0) - effectiveDelay);
             const activeCues = track.activeCues ? Array.from(track.activeCues) : [];
             const visibleCues = effectiveDelay === 0 && activeCues.length
@@ -14631,6 +14673,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
         }
 
         function applySubtitleSettings() {
+            syncNativeSubtitleCues();
             const overlay = ensureSubtitleOverlay();
             overlay.style.color = subtitleSettings.color;
             overlay.style.bottom = `${subtitleSettings.position}%`;
@@ -17756,6 +17799,7 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                     buildCaptionsMenu();
                 });
                 video.textTracks.addEventListener('change', () => {
+                    syncNativeSubtitleCues();
                     silenceNativeTracks();
                     updateCaptionsButtonVisibility();
                     buildCaptionsMenu();
@@ -24999,7 +25043,7 @@ item.innerHTML = `
                 '39523': {
                     source: {
                         label: 'Paiyaa (2010) (Archive HLS · Tamil/Hindi)',
-                        url: 'https://ia600706.us.archive.org/10/items/39523-hls/master.m3u8',
+                        url: 'https://archive.org/download/39523-id/master-working.m3u8',
                         isM3U8: true,
                         isMP4: false,
                         isEmbed: false,
@@ -25007,12 +25051,7 @@ item.innerHTML = `
                         isDub: true,
                         provider: 'archive.org',
                     },
-                    subtitles: [{
-                        label: 'English (Archive)',
-                        srclang: 'en',
-                        src: 'https://archive.org/download/39523-paiyaa/39523-paiyaa-eng.srt',
-                        provider: 'archive.org',
-                    }],
+                    subtitles: [],
                 },
                 '452447': {
                     source: {
@@ -26730,14 +26769,12 @@ console.log(`[${provider}] watch request completed`, {
             };
 
             // Play4u is the primary movie/TV provider; HDStream remains the fallback.
-             // Start with HDStream for regular titles. It has the server-side
-             // fast path; waiting on Play4u first makes a dead mirror delay
-             // playback even when HDStream is immediately available.
+             // Play4u is the preferred source when both providers return a
+             // usable stream; HDStream remains the fallback.
              const shouldPreferPlay4uFirst =
-                 !effectiveForcedProvider &&
-                 !currentIsLikelyAnime &&
-                 orderedProviders.includes('play4u') &&
-                 !orderedProviders.includes('hdstream4u');
+                  !effectiveForcedProvider &&
+                  !currentIsLikelyAnime &&
+                  orderedProviders.includes('play4u');
             const shouldPreferHdstreamFirst =
                 !effectiveForcedProvider &&
                 !currentIsLikelyAnime &&
@@ -27930,7 +27967,7 @@ if (cookieHeader) params.set('cookie', String(cookieHeader));
                 const plyrVideo = video;
                 console.log('Initializing Plyr...');
                 // Reattach episode-shared AniKoto captions after server/audio switches.
-                if (!IS_IOS || getActiveExternalSubtitleTracks().some(track => track.provider === 'anikoto')) applyExternalSubtitlesToVideo(video);
+                applyExternalSubtitlesToVideo(video).catch(console.warn);
                 const qualities = hlsInst
                     ? [...new Set(hlsInst.levels.map(l => l.height).filter(Boolean))]
                     : [];

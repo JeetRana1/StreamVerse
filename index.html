@@ -41,11 +41,12 @@
     
     <header id="main-header">
         <div class="container container-header">
-            <div class="logo">
-                <a href="/">
-                    Stream<span class="logo-accent">Verse</span>
-                </a>
-            </div>
+                <div class="logo">
+                    <a href="/">
+                        <span class="logo-full">Stream<span class="logo-accent">Verse</span></span>
+                        <span class="logo-short" aria-label="StreamVerse">Stream<span class="logo-accent">V</span></span>
+                    </a>
+                </div>
             <nav class="desktop-nav">
                 <ul>
                     <li><a href="/" class="active">Home</a></li>
@@ -122,11 +123,14 @@
             <button type="button" class="updates-modal-close" id="updates-modal-close" aria-label="Close updates"><i class="fa-solid fa-xmark"></i></button>
             <span class="updates-kicker"><i class="fa-solid fa-sparkles"></i> STREAMVERSE / RELEASES</span>
             <h2 id="updates-title">StreamVerse Patch Notes</h2>
-            <div class="updates-meta"><span class="updates-version">v1.13.1</span><time datetime="2026-12-27">December 27, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
+            <div class="updates-meta"><span class="updates-version">v1.14.0</span><time datetime="2026-12-29">December 29, 2026</time><button type="button" id="updates-history-btn"><i class="fa-solid fa-clock-rotate-left"></i> Previous releases</button></div>
             <div class="updates-status"><span></span> SYSTEM UPDATE <strong>READY</strong></div>
             <ul>
-                <li><i class="fa-solid fa-arrow-pointer"></i><span>Fixed an invisible patch-notes overlay blocking clicks on cards in the middle of the homepage.</span></li>
-                <li><i class="fa-solid fa-window-maximize"></i><span>Closing patch notes now removes the overlay completely, so its showcase image cannot intercept clicks or dragging.</span></li>
+                <li><i class="fa-solid fa-bug-slash"></i><span><strong>Major bug fixes:</strong> repaired mobile navigation, authentication routing, responsive hero controls, modal positioning, and click-blocking overlays across the app.</span></li>
+                <li><i class="fa-brands fa-apple"></i><span><strong>iOS UI fixes:</strong> improved safe-area handling, compact login and signup layouts, centered modals, scrolling forms, mobile headers, category controls, and manga hero buttons.</span></li>
+                <li><i class="fa-solid fa-closed-captioning"></i><span><strong>iOS subtitle support:</strong> native fullscreen subtitles now remain visible with subtitle delay and position controls while preserving reliable HLS playback.</span></li>
+                <li><i class="fa-solid fa-mobile-screen-button"></i><span>Improved Android and iPhone responsive layouts so descriptions, buttons, selectors, and navigation controls stay inside the viewport.</span></li>
+                <li><i class="fa-solid fa-right-to-bracket"></i><span>Fixed Login / Signup navigation on the Manga page and restored Firebase authentication initialization on secondary pages.</span></li>
             </ul>
             <div class="updates-history" id="updates-history" hidden>
                 <article><strong>v1.13.0</strong><time>December 27, 2026</time><p>Background scroll locking for patch notes, richer TMDB details, improved HEVC playback, seek recovery, category-aware audio defaults, and returning home to Continue Watching.</p></article>
@@ -324,7 +328,7 @@
     <script src="/config.js"></script>
     <script src="preferences.js"></script>
     <script src="play4u-quality.js"></script>
-    <script src="script.js?v=4.18"></script>
+    <script src="script.js?v=4.19"></script>
     
 </body>
 

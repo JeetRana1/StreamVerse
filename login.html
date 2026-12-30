@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#09090b" />
     <title>Welcome back | StreamVerse</title>
     <link rel="icon" href="logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -664,8 +665,133 @@
       .login-glass-switch.is-dragging .login-glass-knob { left: var(--login-knob-left,-1px); transition: none; }
       .login-glass-knob::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 40%,rgba(0,0,0,.12)); box-shadow: 0 4px 12px rgba(0,0,0,.5), inset 0 1px rgba(255,255,255,.4), inset 0 -3px 6px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.18); }
       .login-glass-state { color: rgba(255,255,255,.72); font-size: 10px; min-width: 22px; }
-      @media (max-width: 640px) { .login-toolbar { top: 10px; max-width: calc(100vw - 20px); } .login-toolbar strong { display: none; } }
-      .field input:-webkit-autofill,
+       @media (max-width: 640px) { .login-toolbar { top: 10px; max-width: calc(100vw - 20px); } .login-toolbar strong { display: none; } }
+       @supports (-webkit-touch-callout: none) {
+         @media (max-width: 600px) {
+           html {
+             min-height: 100%;
+             background: #09090b !important;
+             color-scheme: dark;
+           }
+           body {
+             min-height: 100dvh;
+             height: auto;
+             display: flex;
+             flex-direction: column;
+             align-items: center;
+             overflow-x: hidden;
+             overflow-y: auto;
+             padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+             padding-top: calc(64px + env(safe-area-inset-top, 0px));
+             padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+             background-color: #09090b !important;
+             background-attachment: scroll !important;
+             background-size: cover !important;
+             background-position: center center !important;
+           }
+           .field input {
+             /* iOS Safari zooms focused inputs below 16px. */
+             font-size: 16px !important;
+           }
+           html body.background-preview::before {
+             height: 100dvh;
+             bottom: auto;
+             background: linear-gradient(to bottom, transparent 60%, #09090b calc(100% - 48px)), var(--login-wallpaper) center / cover no-repeat;
+             opacity: 1;
+           }
+           body.background-preview {
+             background-image: none !important;
+           }
+           body.background-preview .login-background-transition {
+             display: none;
+           }
+           /* Blend the page edge into Safari's toolbar, like the home hero. */
+           body.background-preview::after {
+             content: "";
+             position: fixed;
+             inset: auto 0 0;
+             height: 100px;
+             background: linear-gradient(transparent, #09090b);
+             pointer-events: none;
+             z-index: 0;
+           }
+           body { color-scheme: dark; }
+           body.login-signup-mode .card { padding-top: 20px; padding-bottom: 14px; }
+           body.login-signup-mode {
+             height: auto;
+             overflow-y: auto;
+             padding-top: calc(76px + env(safe-area-inset-top, 0px));
+             padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+           }
+           body.login-signup-mode .password-rules { display: none !important; }
+           body.login-signup-mode.password-rules-visible .password-rules { display: block !important; }
+           body.login-signup-mode .intro { margin-bottom: 11px; }
+           body.login-signup-mode .field { margin: 8px 0; }
+           body.login-signup-mode .password-rules {
+             margin: 2px 0 9px;
+             padding: 8px 10px;
+             line-height: 1.45;
+           }
+           body.login-signup-mode .divider,
+           body.login-signup-mode .google,
+           body.login-signup-mode .signup,
+           body.login-signup-mode .back { margin-top: 10px; margin-bottom: 0; }
+           .login-toolbar {
+             top: max(8px, env(safe-area-inset-top));
+             gap: 5px;
+             padding: 5px;
+             border-radius: 11px;
+           }
+           #login-background-options { gap: 4px; }
+           .login-swatch {
+             width: 31px;
+             height: 23px;
+             border-radius: 6px;
+           }
+           .login-background-progress { width: 31px; }
+           .login-wallpaper-lock {
+             width: 25px;
+             height: 23px;
+             border-radius: 6px;
+           }
+           .login-glass-control {
+             gap: 4px;
+             margin-left: 2px;
+             padding-left: 5px;
+           }
+           .login-glass-switch {
+             width: 44px;
+             height: 23px;
+           }
+           .login-glass-knob {
+             width: 29px;
+             height: 25px;
+           }
+           .login-glass-switch.is-on .login-glass-knob { left: 16px; }
+           .login-glass-state { display: none; }
+           .card {
+             width: min(100%, 430px);
+             flex: 0 0 auto;
+             margin-block: auto;
+             max-height: none;
+             overflow: visible;
+             padding: 26px 18px 20px;
+             border-radius: 18px;
+           }
+           .brand { margin-bottom: 9px; }
+           .brand img { width: 32px; height: 32px; }
+           h1 { font-size: 30px; }
+           .intro { margin: 7px auto 17px; font-size: 11px; }
+           .field { margin: 11px 0; }
+           .field input { height: 44px; padding: 11px 38px 11px 12px; }
+           .options { margin: 5px 2px 13px; }
+           .primary, .google { min-height: 44px; }
+           .divider { margin: 14px 0; }
+           .signup { margin-top: 17px; }
+           .back { margin-top: 14px; }
+         }
+       }
+       .field input:-webkit-autofill,
       .field input:-webkit-autofill:hover,
       .field input:-webkit-autofill:focus,
       .field input:-webkit-autofill:active { -webkit-box-shadow: 0 0 0 1000px rgba(25,26,32,.94) inset !important; box-shadow: 0 0 0 1000px rgba(25,26,32,.94) inset !important; -webkit-text-fill-color: #f8f7ff !important; background-color: rgba(25,26,32,.94) !important; transition: background-color 99999s ease-out !important; }
@@ -760,6 +886,7 @@
       </div>
       <div
         id="password-rules"
+        class="password-rules"
         style="
           display: none;
           margin: -8px 0 16px;
@@ -863,6 +990,8 @@
         const reset = mode === "reset",
           action = mode === "reset-action",
           signup = mode === "signup";
+        document.body.classList.toggle("login-signup-mode", signup);
+        document.body.classList.remove("password-rules-visible");
         title.textContent =
           reset || action
             ? "Reset your password"
@@ -892,7 +1021,7 @@
         nameWrap.style.display = signup ? "" : "none";
         passwordWrap.style.display = reset ? "none" : "";
         confirmPasswordWrap.style.display = action ? "" : "none";
-        passwordRules.style.display = signup || action ? "block" : "none";
+        passwordRules.style.display = action ? "block" : "none";
         if (passwordLabel)
           passwordLabel.textContent = action ? "New password" : "Password";
         options.style.display = reset || action ? "none" : "flex";
@@ -1087,6 +1216,11 @@
       modeButton.onclick = () =>
         setPageMode(mode === "login" ? "signup" : "login");
       passwordField.addEventListener("input", updatePasswordRules);
+      passwordField.addEventListener("focus", () => {
+        document.body.classList.add("password-rules-visible");
+        if (mode === "signup" || mode === "reset-action")
+          passwordRules.style.display = "block";
+      });
       confirmPassword.addEventListener("input", updatePasswordRules);
       document
         .getElementById("email")
@@ -1163,7 +1297,11 @@
           selected = url;
           localStorage.setItem(wallpaperKey, url);
           document.body.classList.add('background-preview');
-          const backgroundValue = `url("${url}") center / cover fixed no-repeat`;
+           // Avoid iOS Safari's white safe-area/viewport gap with fixed
+           // backgrounds. A scroll-attached cover fills the full page reliably.
+           const backgroundValue = `url("${url}") center center / cover no-repeat`;
+           document.body.style.setProperty('--login-wallpaper', `url("${url}")`);
+           document.documentElement.style.background = backgroundValue;
           const oldTransition = document.getElementById('login-background-transition');
           if (oldTransition) oldTransition.remove();
           if (previousUrl && previousUrl !== url) {
@@ -1175,7 +1313,8 @@
             requestAnimationFrame(() => requestAnimationFrame(() => { transition.style.opacity = '1'; }));
             setTimeout(() => { document.body.style.background = backgroundValue; transition.remove(); }, 1150);
           } else {
-            document.body.style.background = backgroundValue;
+           document.documentElement.style.background = backgroundValue;
+           document.body.style.background = backgroundValue;
           }
           document.body.dataset.previewBackground = url;
           if (frameCanvas) { frameCanvas.style.opacity = '.72'; frameCanvas.style.background = 'transparent'; frameCanvas.style.mixBlendMode = 'screen'; }

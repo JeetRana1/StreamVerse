@@ -454,7 +454,7 @@ const updatesModalClose = document.getElementById('updates-modal-close');
 updatesModal?.remove();
 // Keep this in sync with the version shown in the patch-notes modal so each
 // new release opens the update notice once for returning visitors.
-const UPDATES_VERSION = '1.13.1';
+const UPDATES_VERSION = '1.14.0';
 const openUpdates = () => {
     if (!updatesModal) return;
     document.body.appendChild(updatesModal);
