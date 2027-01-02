@@ -5305,8 +5305,15 @@ function getProxiedUrl(url, referer = '') {
             };
             const attemptFetch = async (base, attempts = 2) => {
                 let lastErr = null;
-                const maxAttempts = (hasCallerSignal || perFetchTimeout) ? 1 : attempts;
+                // A caller signal should still allow retries after an HTTP 5xx.
+                // Only stop retrying when the signal itself has been aborted;
+                // previously this made the first cold-start 502 fatal and a
+                // page refresh was the only way to recover.
+                const maxAttempts = perFetchTimeout ? 1 : attempts;
                 for (let i = 0; i < maxAttempts; i += 1) {
+                    if (hasCallerSignal && options.signal?.aborted) {
+                        throw new DOMException('The operation was aborted.', 'AbortError');
+                    }
                     const reqUrl = withApiBase(url, base);
                     
                     const fetchOpts = { ...options };
@@ -6034,7 +6041,7 @@ function getProxiedUrl(url, referer = '') {
             // FlixHQ extraction can be slower on small cloud VMs because Chromium startup and mirrors compete for CPU.
             flixhq: { animeSearch: 8000, animeInfo: 10000, watch: 35000, extraction: 3000, metaInfo: 15000 },
             // hdstream4u now uses the server-side fast path (~1s); 60s still covers the worst-case Playwright fallback race.
-            hdstream4u: { watch: 60000, metaInfo: 12000 },
+            hdstream4u: { watch: 90000, metaInfo: 12000 },
             // Do not let an unavailable Play4u mirror delay the HDStream fallback.
             // Fail over quickly when this source has no matching title or stream.
              play4u: { watch: 2500, metaInfo: 3000, animeSearch: 3000, animeInfo: 3000 },
@@ -6978,7 +6985,7 @@ function getProxiedUrl(url, referer = '') {
                  // worker blob disappear during a MediaSource recovery. Keep
                  // this provider on the main thread so a seek cannot outlive
                  // a torn-down worker and leave hls.js with a null handler.
-                 enableWorker: !isThumbnail && !isFlixHq && !isPlay4u && !isArchive,
+                  enableWorker: !isThumbnail && !isFlixHq && !isPlay4u && !isArchive && !isHdstream,
                  renderTextTracksNatively: !(isArchive && String(TMDB_ID) === '452447'),
                 lowLatencyMode: false,
                 backBufferLength: backBufferLength,
@@ -12894,10 +12901,11 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
             // The user-controlled subtitle delay is the single adjustment.
             const effectiveDelay = subtitleSettings.delay;
             const effectiveTime = Math.max(0, Number(video?.currentTime || 0) - effectiveDelay);
-            const activeCues = track.activeCues ? Array.from(track.activeCues) : [];
-            const visibleCues = effectiveDelay === 0 && activeCues.length
-                ? activeCues
-                : Array.from(track.cues || []).filter((cue) => effectiveTime >= cue.startTime && effectiveTime <= cue.endTime);
+            // `TextTrack.activeCues` is browser-updated on a coarse timer and
+            // can trail the video by roughly one second. Resolve the cue from
+            // currentTime directly so the custom overlay stays synchronized.
+            const visibleCues = Array.from(track.cues || [])
+                .filter((cue) => effectiveTime >= cue.startTime && effectiveTime <= cue.endTime);
             const text = visibleCues
                 .map((c) => stripRenderedSubtitleMarkup(c.text || ''))
                 .filter(Boolean)
@@ -12921,11 +12929,13 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 video.__subtitleTimeUpdateBound = true;
             }
             if (!video.__subtitleRefreshTimer) {
-                video.__subtitleRefreshTimer = setInterval(() => {
+                const refreshSubtitleOverlay = () => {
                     if (activeSubtitleTrackIndex >= 0 && video.textTracks[activeSubtitleTrackIndex]) {
                         renderSubtitleOverlayFromTrack(video.textTracks[activeSubtitleTrackIndex]);
                     }
-                }, 250);
+                    video.__subtitleRefreshTimer = requestAnimationFrame(refreshSubtitleOverlay);
+                };
+                video.__subtitleRefreshTimer = requestAnimationFrame(refreshSubtitleOverlay);
             }
             const tracks = Array.from(video.textTracks);
             tracks.forEach((track) => {
@@ -14650,14 +14660,25 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
         const defaultSubtitleSettings = {
             color: '#ffffff',
             position: 12,
-            delay: 0
+            // Vidara/HDStream subtitle files consistently arrive about one
+            // second behind the video. A negative delay advances them.
+            delay: -1
         };
         const SUBTITLE_DELAY_MIN = -300;
         const SUBTITLE_DELAY_MAX = 300;
         const subtitleSettings = {
             color: localStorage.getItem('pref_subtitleColor') || defaultSubtitleSettings.color,
             position: Math.max(4, Math.min(42, Number(localStorage.getItem('pref_subtitlePosition') || defaultSubtitleSettings.position))),
-            delay: Math.max(SUBTITLE_DELAY_MIN, Math.min(SUBTITLE_DELAY_MAX, Number(localStorage.getItem('pref_subtitleDelay') || defaultSubtitleSettings.delay)))
+            delay: Math.max(
+                SUBTITLE_DELAY_MIN,
+                Math.min(
+                    SUBTITLE_DELAY_MAX,
+                    localStorage.getItem('pref_subtitleDelay') === null
+                        || localStorage.getItem('pref_subtitleDelay') === '0'
+                        ? defaultSubtitleSettings.delay
+                        : Number(localStorage.getItem('pref_subtitleDelay')),
+                ),
+            )
         };
 
         function formatSubtitleDelay(value = subtitleSettings.delay) {
@@ -25040,19 +25061,6 @@ item.innerHTML = `
                         srclang: 'en',
                     }],
                 },
-                '39523': {
-                    source: {
-                        label: 'Paiyaa (2010) (Archive HLS · Tamil/Hindi)',
-                        url: 'https://archive.org/download/39523-id/master-working.m3u8',
-                        isM3U8: true,
-                        isMP4: false,
-                        isEmbed: false,
-                        referer: null,
-                        isDub: true,
-                        provider: 'archive.org',
-                    },
-                    subtitles: [],
-                },
                 '452447': {
                     source: {
                         label: 'Spyder (2017) (Archive HLS · Hindi/Telugu)',
@@ -27405,7 +27413,7 @@ console.log(`[${provider}] watch request completed`, {
                 if (/\.m3u8(?:[?#]|$)/i.test(rawUrl)) {
                     try {
                         const parsedHls = new URL(rawUrl);
-                        const hlsProxyOrigin = getProxyGatewayOrigin(activeApiBase || API_BASE);
+                        const hlsProxyOrigin = getMediaProxyOrigin();
                         const hlsProxy = `${hlsProxyOrigin}/proxy/hls/${parsedHls.host}${parsedHls.pathname}${parsedHls.search}`;
                         return withMediaProxyAuth(hlsProxy);
                     } catch (_) { }

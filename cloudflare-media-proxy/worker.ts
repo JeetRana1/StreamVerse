@@ -17,6 +17,10 @@
  *   - Strips If-None-Match / If-Modified-Since to prevent origin 304s
  *   - Forwards Referer / Origin / User-Agent / Range / Cookie (case-insensitive)
  *   - Applies the same referer rewrites as the VM proxy (anikoto CDN -> megaplay)
+ *   - Content-sniffs HLS manifests (Play4u/CDN entries can use .png/.jpg/.css/
+ *     .html extensions even though the body is an #EXTM3U playlist)
+ *   - Rewrites child URIs (bare lines + URI="..."), preserving auth/referer,
+ *     segment/subtitle markers and HubStream signed-CDN query params
  *   - Fully unbuffered streaming (upstream body -> response body)
  *   - Strict CORS headers + instant OPTIONS preflight
  */
@@ -59,6 +63,10 @@ const MEGAPLAY_REFERER_DOMAINS =
   /(?:shiora|mikora)\.(?:top|site|club|net)|lostproject\.club|(?:megap|vidtub)\.(?:shiora\.(?:top|site)|akirax\.buzz)|megap\.(?:mikora|norami|akirax)\.(?:top|buzz)|cdn\.mewstream\.|livedns\.|(?:^|\.)imgnex\.top$|(?:^|\.)nexabloom\.top$/i;
 
 const MEGAPLAY_REFERER = 'https://megaplay.buzz/';
+
+const PLAYLIST_CONTENT_TYPE_RE = /(?:mpegurl|m3u8|hls)/i;
+const PLAYLIST_URL_RE = /\.m3u8(?:[?#]|$)/i;
+const KEY_PATH_RE = /\/keys\/key\.bin(?:$|\?)/i;
 
 /** Extract the first safe http/https upstream URL from a target string. */
 function toSafeUrl(value: string): URL | null {
@@ -109,10 +117,18 @@ function buildCorsHeaders(): Record<string, string> {
  */
 function buildUpstreamHeaders(
   request: Request,
-  { referer, origin, cookie }: { referer: string; origin: string; cookie: string },
+  {
+    referer,
+    origin,
+    cookie,
+    isManifest,
+  }: { referer: string; origin: string; cookie: string; isManifest: boolean },
 ): Headers {
   const headers = new Headers();
   headers.set('User-Agent', request.headers.get('User-Agent') || DEFAULT_USER_AGENT);
+  headers.set('Accept-Language', 'en-US,en;q=0.9');
+  headers.set('Accept', isManifest ? 'application/vnd.apple.mpegurl,application/x-mpegURL,text/plain,*/*' : '*/*');
+  if (!isManifest) headers.set('Accept-Encoding', 'identity');
 
   if (referer) headers.set('Referer', referer);
   if (origin) headers.set('Origin', origin);
@@ -129,8 +145,265 @@ function pathBasedPassthroughQuery(raw: string): string {
   const query = raw.split('?')[1] || '';
   return query
     .split('&')
-    .filter((part) => part && !/^(referer|segment|cookie)=/i.test(part))
+    .filter(
+      (part) =>
+        part &&
+        !/^(referer|segment|cookie|subtitle|subtitlePlaylist|externalSubtitles|subtitleUrl|subtitleLabel|token|key)=/i.test(
+          part,
+        ),
+    )
     .join('&');
+}
+
+function looksLikeManifestText(text: string): boolean {
+  const trimmed = String(text || '').replace(/^\uFEFF/, '').trimStart();
+  if (!trimmed) return false;
+  if (/^#EXTM3U\b/m.test(trimmed)) return true;
+  return /^\d{1,3}(?:\s+\d{1,3}){19,}/.test(trimmed);
+}
+
+function looksLikeManifestHead(text: string): boolean {
+  const trimmed = String(text || '').replace(/^\uFEFF/, '').trimStart();
+  if (!trimmed) return false;
+  if (/^#EXTM3U\b/.test(trimmed)) return true;
+  return /^\d{1,3}(?:\s+\d{1,3}){19,}/.test(trimmed);
+}
+
+function decodeNumericHlsManifest(body: string): string {
+  const text = String(body || '').trim();
+  if (!text || /#EXTM3U\b/m.test(text)) return text;
+  const tokens = text.split(/\s+/);
+  if (tokens.length < 20 || tokens.some((token) => !/^\d{1,3}$/.test(token))) return text;
+  const decoded = tokens.map((token) => String.fromCharCode(Number(token))).join('');
+  return /^#EXTM3U\b/m.test(decoded) ? decoded : text;
+}
+
+function shouldTreatAsManifestRequest(
+  target: URL,
+  referer: string,
+  incomingRange: string,
+  segmentMarker: boolean,
+): boolean {
+  if (segmentMarker) return false;
+  if (PLAYLIST_URL_RE.test(target.toString())) return true;
+  if (incomingRange) return false;
+  // Play4u uses image extensions for both master and variant playlists.
+  // Actual media/key requests are explicitly marked segment=1 by the rewriter.
+  if (/^https:\/\/(?:[^/]+\.)?(?:uprising\.best|gothamnet\.vip|neopulse\.vip)\/range\//i.test(target.toString())) return true;
+  if (/(?:ok\.ru|okcdn\.ru)\/.*\/video\//i.test(target.toString())) return true;
+  if (/\/(?:hls|oppai)\//i.test(target.toString())) return true;
+  if (/^https?:\/\/play4u\.org(?:\/|$)/i.test(referer) && target.pathname.startsWith('/range/')) return true;
+  return false;
+}
+
+const HUBSTREAM_IPV4_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+
+function isHubstreamSignedCdn(u: URL): boolean {
+  return HUBSTREAM_IPV4_RE.test(u.hostname) && /^\/v4\//.test(u.pathname);
+}
+
+function rewriteHlsManifest(
+  manifest: string,
+  target: URL,
+  opts: {
+    publicOrigin: string;
+    authToken: string;
+    authKey: string;
+    requestReferer: string;
+    subtitleManifest: boolean;
+    subtitlePlaylist: boolean;
+  },
+): string {
+  const { publicOrigin, authToken, authKey, requestReferer, subtitleManifest, subtitlePlaylist } = opts;
+
+  const rewriteUri = (
+    value: string,
+    isSegment = false,
+    isSubtitle = false,
+    isSubtitlePlaylist = false,
+  ): string => {
+    const trimmed = String(value || '').trim();
+    if (!trimmed || /^(?:data:|blob:)/i.test(trimmed)) return trimmed;
+    try {
+      const resolved = new URL(trimmed, target.toString());
+      // HubStream's direct-IP CDN signs every resource with the parent
+      // playlist's query params (?v=...). Resolving relative references
+      // drops that query, so re-inherit it or the CDN rejects the request.
+      if (isHubstreamSignedCdn(target)) {
+        for (const [key, value2] of target.searchParams) {
+          if (!resolved.searchParams.has(key)) resolved.searchParams.set(key, value2);
+        }
+      }
+      const params = new URLSearchParams({ url: resolved.toString() });
+      if (authToken) params.set('token', authToken);
+      else if (authKey) params.set('key', authKey);
+      if (requestReferer) params.set('referer', requestReferer);
+      if (isSegment) params.set('segment', '1');
+      if (isSubtitle) params.set('subtitle', '1');
+      if (isSubtitlePlaylist) params.set('subtitlePlaylist', '1');
+      return `${publicOrigin}/proxy?${params.toString()}`;
+    } catch {
+      return trimmed;
+    }
+  };
+
+  let output = String(manifest || '');
+  const lines = output.split(/\r?\n/);
+
+  // Rewrite all URI="..." attributes first (EXT-X-MEDIA audio/subtitle
+  // renditions, EXT-X-KEY, EXT-X-MAP, EXT-X-SESSION-KEY, EXT-X-I-FRAME...).
+  output = lines
+    .map((line) => {
+      const isBinaryResource = /^#EXT-X-(?:KEY|SESSION-KEY|MAP):/i.test(line.trim());
+      const isSubtitleMedia = /^#EXT-X-MEDIA:/i.test(line.trim()) && /TYPE=SUBTITLES/i.test(line);
+      return line.replace(/URI=(["'])(.*?)\1/gi, (_match, quote, uri) => {
+        const proxied = rewriteUri(
+          uri,
+          isBinaryResource,
+          isSubtitleMedia || subtitleManifest,
+          isSubtitleMedia,
+        );
+        return `URI=${quote}${proxied}${quote}`;
+      });
+    })
+    .join('\n');
+
+  // Rewrite bare URI lines (variant playlists and media fragments). Track
+  // whether an EXTINF tag is pending instead of only the immediately previous
+  // line, so manifests with EXT-X-BYTERANGE/PROGRAM-DATE-TIME still mark
+  // fragments as segments.
+  let extinfPending = false;
+  output = output
+    .split('\n')
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+      if (trimmed.startsWith('#')) {
+        if (/^#EXTINF\b/i.test(trimmed)) extinfPending = true;
+        return line;
+      }
+      if (/^(?:data:|blob:)/i.test(trimmed)) return line;
+      const previousWasSegment = extinfPending;
+      extinfPending = false;
+      const isSubtitleResource =
+        subtitleManifest ||
+        subtitlePlaylist ||
+        /\.(?:vtt|srt|ass)(?:\?|$)/i.test(trimmed) ||
+        (!/^https:\/\/(?:play4u\.org|vidara\.(?:to|so))(?:\/|$)/i.test(requestReferer) &&
+          !/^https:\/\/(?:[^/]+\.)?(?:uprising\.best|gothamnet\.vip|neopulse\.vip)\//i.test(
+            target.toString(),
+          ) &&
+          /(?:\/p\/|\.js(?:\?|$))/i.test(trimmed));
+      const isSegment = previousWasSegment && !isSubtitleResource;
+      return rewriteUri(trimmed, isSegment, isSubtitleResource, false);
+    })
+    .join('\n');
+
+  // Remove fake ad-site "segments" injected by some providers (HDStream).
+  if (
+    !/(?:shiora|mikora|norami|akirax)\.|morencius\.com/i.test(target.toString()) &&
+    !/^https?:\/\/hubstream\.(?:art|pw|cc|ink|foo|boo)\/hlsmod\//i.test(target.toString())
+  ) {
+    output = output.replace(
+      /#EXTINF:[^\n]*(?:\n#[^\n]*)*\n[^\n]*(?:p1\.ipstatp\.com\/obj\/ad-site-i18n|p\d+-ad-sg\.ibyteimg\.com|p\d+-ad-site-sign-sg\.tiktokcdn\.com)[^\n]*/gi,
+      '',
+    );
+  }
+
+  // StreamVerse attaches external subtitle tracks itself. Some manifests
+  // advertise a subtitle file as HLS even though it is a plain payload, which
+  // makes HLS.js abort video startup.
+  if (!/^https?:\/\/(?:[^/]+\.)?uprising\.best\//i.test(target.toString())) {
+    output = output
+      .split('\n')
+      .filter((line) => !/^#EXT-X-MEDIA:/i.test(line) || !/TYPE=SUBTITLES/i.test(line))
+      .join('\n');
+  }
+
+  return output;
+}
+
+const MANIFEST_SNIFF_BYTES = 16 * 1024;
+
+async function readStreamPrefix(
+  body: ReadableStream<Uint8Array>,
+  maxBytes: number,
+): Promise<{
+  prefix: Uint8Array;
+  reader: ReadableStreamDefaultReader<Uint8Array>;
+  done: boolean;
+}> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let done = false;
+  while (total < maxBytes) {
+    const next = await reader.read();
+    if (next.done) {
+      done = true;
+      break;
+    }
+    if (next.value && next.value.byteLength) {
+      chunks.push(next.value);
+      total += next.value.byteLength;
+    }
+  }
+  const prefix = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    prefix.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { prefix, reader, done };
+}
+
+async function readFullText(
+  prefix: Uint8Array,
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  done: boolean,
+): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = decoder.decode(prefix, { stream: !done });
+  if (!done) {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) {
+        text += decoder.decode();
+        break;
+      }
+      if (next.value) text += decoder.decode(next.value, { stream: true });
+    }
+  } else {
+    text += decoder.decode();
+  }
+  return text;
+}
+
+function prependToReader(
+  prefix: Uint8Array,
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (prefix.byteLength) controller.enqueue(prefix);
+    },
+    async pull(controller) {
+      try {
+        const next = await reader.read();
+        if (next.done) {
+          controller.close();
+          reader.releaseLock();
+        } else if (next.value) {
+          controller.enqueue(next.value);
+        }
+      } catch (err) {
+        controller.error(err);
+      }
+    },
+    cancel(reason) {
+      return reader.cancel(reason).catch(() => undefined);
+    },
+  });
 }
 
 export default {
@@ -182,7 +455,9 @@ export default {
     let referer = '';
     let origin = '';
     let cookie = '';
-    let isHlsPath = false;
+    const subtitleParam = String(url.searchParams.get('subtitle') || '').trim() === '1';
+    const subtitlePlaylistParam = String(url.searchParams.get('subtitlePlaylist') || '').trim() === '1';
+    const segmentParam = String(url.searchParams.get('segment') || '').trim() === '1';
 
     const pathParam = String(url.searchParams.get('url') || '');
     if (pathParam) {
@@ -193,7 +468,6 @@ export default {
       cookie = String(url.searchParams.get('cookie') || '');
     } else if (/^\/proxy\/hls\//i.test(url.pathname)) {
       // Path-based HLS shape: /proxy/hls/{host}{path}?referer=...&cookie=...&segment=1
-      isHlsPath = true;
       const wildcard = url.pathname.replace(/^\/proxy\/hls\//i, '').trim();
       referer = String(url.searchParams.get('referer') || '');
       cookie = String(url.searchParams.get('cookie') || '');
@@ -214,28 +488,43 @@ export default {
       );
     }
 
+    const incomingRange = request.headers.get('Range') || '';
     // ---- Referer resolution (mirrors VM proxy). ----
     const incomingReferer = (request.headers.get('Referer') || request.headers.get('Referrer') || '')
       .replace(/#.*$/, '');
     let requestReferer = (referer || incomingReferer || DEFAULT_REFERER).replace(/#.*$/, '');
-    if (MEGAPLAY_REFERER_DOMAINS.test(target.hostname) && /anikoto\.cz/i.test(requestReferer)) {
-      requestReferer = MEGAPLAY_REFERER;
-    } else if (MEGAPLAY_REFERER_DOMAINS.test(target.hostname)) {
+    if (MEGAPLAY_REFERER_DOMAINS.test(target.hostname)) {
       requestReferer = MEGAPLAY_REFERER;
     }
 
-    if (!origin) {
+    const upstreamIsManifestHint =
+      !segmentParam &&
+      !incomingRange &&
+      (PLAYLIST_CONTENT_TYPE_RE.test(target.pathname) || PLAYLIST_URL_RE.test(target.toString()));
+
+    // Derive Origin from the provider referer when not explicitly provided,
+    // matching the VM proxy (e.g. Play4u sends Origin: https://play4u.org).
+    let upstreamOrigin = origin;
+    if (!upstreamOrigin) {
       try {
-        origin = `${target.protocol}//${target.host}`;
+        upstreamOrigin = requestReferer ? new URL(requestReferer).origin : `${target.protocol}//${target.host}`;
       } catch {
-        origin = '';
+        upstreamOrigin = `${target.protocol}//${target.host}`;
       }
+    }
+    if (
+      /^https?:\/\/(?:vidtub\.(?:shiora\.(?:top|site)|akirax\.buzz)|megap\.(?:mikora\.top|norami\.top|akirax\.buzz))\//i.test(
+        target.toString(),
+      )
+    ) {
+      upstreamOrigin = '';
     }
 
     const upstreamHeaders = buildUpstreamHeaders(request, {
       referer: requestReferer,
-      origin,
+      origin: upstreamOrigin,
       cookie,
+      isManifest: upstreamIsManifestHint,
     });
 
     let upstream: Response;
@@ -258,97 +547,130 @@ export default {
 
     // ---- Build response headers. ----
     const responseHeaders = new Headers(upstream.headers);
+    const upstreamContentType = upstream.headers.get('content-type') || '';
+    if (upstreamContentType) responseHeaders.set('Content-Type', upstreamContentType);
 
-    // Forward present content-type so HLS/m3u8 and video segments work.
-    const contentType = upstream.headers.get('content-type') || '';
-    if (contentType) responseHeaders.set('Content-Type', contentType);
-
-    // Detect playlists up front (also used below for manifest rewrite and
-    // to set cache lifetimes). M3U8 manifests reference variant/audio/segment
-    // URIs as RELATIVE paths (e.g. "index-f1-v1.m3u8?k=...&kx=...") — if streamed
-    // verbatim, the browser would resolve them against the master URL and DROP
-    // our auth/referer params, so these MUST be rewritten (see below).
-    const isPlaylist =
-      /(?:mpegurl|m3u8|hls)/i.test(contentType) ||
-      /\.m3u8(?:[?#]|$)/i.test(target.toString());
+    const upstreamOk = upstream.status >= 200 && upstream.status < 300;
     const contentLength = upstream.headers.get('content-length');
     if (contentLength) responseHeaders.set('Content-Length', contentLength);
 
-    // Free-tier friendly caching: manifests change every refresh so keep them
-    // short-lived (hls.js re-fetches them anyway), but SEGMENTS are immutable
-    // files — let the browser reuse them across seeks/re-buffers instead of
-    // making another Worker request per segment. This is the plan-free way to
-    // cut per-video Worker invocations (Cache API needs the paid plan).
-    // NOTE: we FORCE these headers because upstream origins (e.g. hubstream)
-    // often send `Cache-Control: private, no-store` which would otherwise kill
-    // browser caching entirely and re-hit the Worker for every segment.
-    if (isPlaylist) {
-      // Short positive TTL: hls.js fetches the master/variant manifest multiple
-      // times per session (level setup + audio resolution). A brief cache lets
-      // the browser reuse the 2nd/3rd fetch instead of hitting the Worker again.
-      // VOD manifests are static within a session; 30s keeps any edge/refresh
-      // reasonably fresh without re-invoking the Worker on every sub-request.
-      responseHeaders.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+    // Never cache upstream errors (e.g. Cloudflare challenge HTML) and never
+    // rewrite them as if they were playlists.
+    if (!upstreamOk) {
+      responseHeaders.set('Cache-Control', 'no-store');
+      Object.entries(buildCorsHeaders()).forEach(([k, v]) => responseHeaders.set(k, v));
+      return new Response(upstreamBody, { status: upstream.status, headers: responseHeaders });
+    }
+
+    const knownByType = PLAYLIST_CONTENT_TYPE_RE.test(upstreamContentType);
+    const urlLooksPlaylist = shouldTreatAsManifestRequest(target, requestReferer, incomingRange, segmentParam);
+
+    let playlistText: string | null = null;
+    let responseBodyStream: ReadableStream<Uint8Array> | null = upstreamBody;
+    let treatedAsPlaylist = false;
+
+    if (knownByType || urlLooksPlaylist || subtitlePlaylistParam) {
+      candidate: {
+        let text: string;
+        if (knownByType || urlLooksPlaylist || subtitlePlaylistParam) {
+          // If the body was somehow already consumed, there is nothing to do.
+          text = await upstream.text();
+          if (!looksLikeManifestText(text) && !knownByType) {
+            // URL heuristic matched a non-playlist (e.g. an HTML error page
+            // served with 200). Pass the text through untouched.
+            break candidate;
+          }
+        } else {
+          text = '';
+        }
+        playlistText = decodeNumericHlsManifest(text);
+        responseBodyStream = null;
+        treatedAsPlaylist = true;
+      }
     } else {
-      // Do not cache media responses at the edge. A cached 200 response can be
-      // incorrectly reused for a later byte-range request, breaking playback
-      // for large Archive.org files.
+      // Content sniff: Play4u and several CDNs use image/script extensions
+      // for HLS playlists. Peek the first bytes, and if this is not a
+      // playlist reconstruct an unbuffered stream with the prefix restored.
+      const { prefix, reader, done } = await readStreamPrefix(upstreamBody, MANIFEST_SNIFF_BYTES);
+      const decoder = new TextDecoder();
+      const headText = decoder.decode(prefix, { stream: !done });
+      if (looksLikeManifestHead(headText)) {
+        const fullText = await readFullText(prefix, reader, done);
+        playlistText = decodeNumericHlsManifest(fullText);
+        if (looksLikeManifestText(playlistText)) {
+          treatedAsPlaylist = true;
+          responseBodyStream = null;
+        } else {
+          // False positive: return the original decoded text bytes.
+          const encoder = new TextEncoder();
+          responseBodyStream = prependToReader(
+            encoder.encode(playlistText),
+            {
+              read: async () => ({ done: true, value: undefined }),
+              cancel: async () => undefined,
+              releaseLock: () => undefined,
+            } as ReadableStreamDefaultReader<Uint8Array>,
+          );
+        }
+      } else {
+        responseBodyStream = prependToReader(prefix, reader);
+      }
+    }
+
+    if (treatedAsPlaylist && playlistText !== null) {
+      const publicOrigin = url.origin;
+      const authKey = String(env?.MEDIA_PROXY_KEY || '').trim();
+      const authToken = String(url.searchParams.get('token') || '');
+      const rewritten = rewriteHlsManifest(playlistText, target, {
+        publicOrigin,
+        authToken,
+        authKey,
+        requestReferer,
+        subtitleManifest: subtitleParam,
+        subtitlePlaylist: subtitlePlaylistParam,
+      });
+      // Playlists are rewritten so content-length/encoding are no longer accurate.
+      responseHeaders.delete('Content-Length');
+      responseHeaders.delete('Content-Encoding');
+      responseHeaders.set('Content-Type', 'application/vnd.apple.mpegurl');
+      // Short positive TTL: hls.js fetches the master/variant manifest multiple
+      // times per session (level setup + audio resolution).
+      responseHeaders.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+      Object.entries(buildCorsHeaders()).forEach(([k, v]) => responseHeaders.set(k, v));
+      return new Response(rewritten, { status: upstream.status, headers: responseHeaders });
+    }
+
+    // Subtitle fragments: force a WebVTT content type when the player marked
+    // the request as subtitle content.
+    if (subtitleParam && !subtitlePlaylistParam) {
+      responseHeaders.set('Content-Type', 'text/vtt; charset=utf-8');
+    }
+
+    // Free-tier friendly caching: SEGMENTS are immutable files — let the
+    // browser reuse them across seeks/re-buffers instead of re-hitting the
+    // Worker for every segment. Ignore upstream `no-store` for complete,
+    // non-range segment responses. Never cache partial/range responses or
+    // key files, and never cache full non-HLS media (large MKV/MP4 ranges).
+    const isKeyResponse = KEY_PATH_RE.test(target.toString());
+    const canCacheSegment =
+      segmentParam && !incomingRange && upstream.status === 200 && !isKeyResponse;
+    const isImageResponse = /^image\//i.test(upstreamContentType);
+    if (canCacheSegment) {
+      responseHeaders.set('Cache-Control', 'private, max-age=600');
+    } else if (isImageResponse && !incomingRange && upstream.status === 200) {
+      responseHeaders.set('Cache-Control', 'private, max-age=86400');
+    } else {
+      // Do not cache media/range responses at the edge. A cached 200 response
+      // can be incorrectly reused for a later byte-range request, breaking
+      // playback for large Archive.org files.
       responseHeaders.set('Cache-Control', 'no-store');
     }
 
     Object.entries(buildCorsHeaders()).forEach(([k, v]) => responseHeaders.set(k, v));
 
-    if (isPlaylist) {
-      const text = await upstream.text();
-      const publicOrigin = url.origin;
-      const authKey = String(env?.MEDIA_PROXY_KEY || '').trim();
-      const authToken = String(url.searchParams.get('token') || '');
-      const refererParam = requestReferer ? `&referer=${encodeURIComponent(requestReferer)}` : '';
-      const rewriteUri = (line: string): string => {
-        const trimmed = line.trim();
-        if (!trimmed) return line;
-        if (trimmed.startsWith('#')) return line;
-        if (trimmed.startsWith('data:')) return line;
-        let resolved: URL;
-        try {
-          const candidate = trimmed.includes('://') ? trimmed : new URL(trimmed, target.toString()).toString();
-          resolved = new URL(candidate);
-        } catch {
-          return line;
-        }
-        const params = new URLSearchParams({ url: resolved.toString() });
-        if (authToken) params.set('token', authToken);
-        else if (authKey) params.set('key', authKey);
-        if (requestReferer) params.set('referer', requestReferer);
-        return `${publicOrigin}/proxy?${params.toString()}`;
-      };
-      const rewritten = text
-        .split('\n')
-        .map((line) => {
-          const bare = line.replace(/\r$/, '');
-          // Rewrite bare URI lines AND the URI="..." attribute (EXT-X-MEDIA
-          // audio/subtitle renditions reference renditions via that attribute).
-          const attrsRe = /(URI)="([^"]+)"/gi;
-          let out = rewriteUri(bare);
-          if (out === bare) {
-            out = bare.replace(attrsRe, (match, attr, uriValue) => {
-              const proxied = rewriteUri(uriValue);
-              return proxied === uriValue ? match : `${attr}="${proxied}"`;
-            });
-          }
-          return out === bare ? bare : `${out}\r`;
-        })
-        .join('\n');
-      // Playlists are rewritten so content-length is no longer accurate.
-      responseHeaders.delete('Content-Length');
-      return new Response(rewritten, { status: upstream.status, headers: responseHeaders });
+    if (!responseBodyStream) {
+      return new Response(null, { status: upstream.status, headers: responseHeaders });
     }
-
-    // Non-playlist (video segments / images): stream the upstream body directly
-    // into the Response — no buffering, minimal memory, no extra VM egress.
-    return new Response(upstreamBody, {
-      status: upstream.status,
-      headers: responseHeaders,
-    });
+    return new Response(responseBodyStream, { status: upstream.status, headers: responseHeaders });
   },
 };
