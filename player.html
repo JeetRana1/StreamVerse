@@ -12566,8 +12566,9 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                     // cuechange is more reliable than video timeupdate while
                     // hls.js is recovering from a buffer append error.
                     track.addEventListener('cuechange', () => {
-                        if (activeSubtitleTrackIndex >= 0) {
-                            renderSubtitleOverlayFromTrack(track);
+                        const selectedTrack = videoEl.textTracks?.[activeSubtitleTrackIndex];
+                        if (selectedTrack && selectedTrack === track.track) {
+                            renderSubtitleOverlayFromTrack(selectedTrack);
                         }
                     });
                     silenceNativeTracks();
@@ -12888,11 +12889,8 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
                 overlay.style.display = 'none';
                 return;
             }
-            // Do not apply a provider-specific offset here. Play4u tracks can
-            // be slightly different per episode, and the hard-coded offset
-            // caused active cues to fall outside the custom overlay window.
-            // The user-controlled subtitle delay is the single adjustment.
-            const effectiveDelay = subtitleSettings.delay;
+            // Advance Play4u captions by 1.5 seconds; retain the user's delay adjustment.
+            const effectiveDelay = subtitleSettings.delay - (/play4u/i.test(String(track.label || '')) ? 1.5 : 0);
             const effectiveTime = Math.max(0, Number(video?.currentTime || 0) - effectiveDelay);
             const activeCues = track.activeCues ? Array.from(track.activeCues) : [];
             const visibleCues = effectiveDelay === 0 && activeCues.length
@@ -17670,6 +17668,26 @@ if (fragLoadedIsHdstream && data?.frag?.type === 'main' && !isThumbnail && !hlsS
         function bindVideoEvents() {
             if (!video || video.dataset.customBound === '1') return;
             video.dataset.customBound = '1';
+            if (video.__bufferDebugTimer) clearInterval(video.__bufferDebugTimer);
+            video.__bufferDebugTimer = setInterval(() => {
+                if (!video || video.paused) return;
+                const ranges = [];
+                for (let i = 0; i < video.buffered.length; i += 1) {
+                    ranges.push([
+                        Number(video.buffered.start(i).toFixed(2)),
+                        Number(video.buffered.end(i).toFixed(2)),
+                    ]);
+                }
+                console.log('[buffer-debug] TICK', {
+                    provider: currentStreamProvider || allSources?.[currentIdx]?.provider || '',
+                    currentTime: Number(video.currentTime || 0).toFixed(2),
+                    buffered: ranges,
+                    bufferedAhead: Number(getBufferedAheadSeconds().toFixed(2)),
+                    readyState: video.readyState,
+                    networkState: video.networkState,
+                    paused: video.paused,
+                });
+            }, 2000);
             // WebKit media presentation events must be bound to the media
             // element itself, including replacement elements after source changes.
             video.addEventListener('webkitbeginfullscreen', beginNativeSubtitleRendering);

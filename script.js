@@ -1094,13 +1094,31 @@ function writeDetailCache(id, type, provider = '', data) {
 let continueWatchingLoadVersion = 0;
 async function loadContinueWatching() {
     if (!continueWatchingGrid || !continueWatchingSection) return;
-    // Hide immediately while history is being refreshed. This prevents an
-    // empty heading/spinner from flashing after Clear All.
-    continueWatchingSection.style.setProperty('display', 'none', 'important');
     const loadVersion = ++continueWatchingLoadVersion;
-    // Refresh the shared history before reading localStorage. Rendering the
-    // stale snapshot first can leave only the "Show more" tile visible while
-    // the refreshed cards are being merged on startup/refresh.
+    // Render the local snapshot first. Remote history enrichment is optional
+    // and must not make an existing Continue Watching section disappear.
+    const renderLocalHistory = () => {
+        const raw = localStorage.getItem('sv_continue_watching');
+        if (!raw) return false;
+        try {
+            const items = window.StreamVerseStorage.mergeHistory(JSON.parse(raw));
+            const validItems = Array.isArray(items)
+                ? items.filter((item) => item && String(item.id || '').trim() && String(item.type || '').trim())
+                : [];
+            if (!validItems.length) return false;
+            const signature = JSON.stringify(validItems.map((item) => [getContinueItemKey(item), item.lastUpdated || item.updatedAt || 0]));
+            continueRenderSignature = signature;
+            renderContinueWatching(validItems);
+            updateContinueWatchingControls(validItems.length);
+            return true;
+        } catch (_) {
+            return false;
+        }
+    };
+    const renderedLocalHistory = renderLocalHistory();
+    if (!renderedLocalHistory) {
+        continueWatchingSection.style.setProperty('display', 'none', 'important');
+    }
     try {
         await window.StreamVerseStorage.refreshHistory();
     } catch (_) {
